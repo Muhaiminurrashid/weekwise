@@ -37,12 +37,18 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+enum class TransactionSortOrder(val label: String) {
+    NEWEST("Newest"),
+    HIGHEST_AMOUNT("Highest")
+}
+
 data class TransactionHistoryFilter(
     val searchQuery: String = "",
     val typeFilter: TransactionType? = null,
     val categoryIdFilter: Long? = null,
     val startDateEpochDay: Long? = null,
-    val endDateEpochDay: Long? = null
+    val endDateEpochDay: Long? = null,
+    val sortOrder: TransactionSortOrder = TransactionSortOrder.NEWEST
 )
 
 data class TransactionHistoryUiState(
@@ -82,6 +88,7 @@ data class IncomeFormState(
     val allocation: IncomeAllocation = IncomeAllocation.SPENDING,
     val splitSavingsText: String = "",
     val selectedSavingsAccountId: Long? = null,
+    val notes: String = "",
     val isSaving: Boolean = false,
     val errorMessage: String? = null
 )
@@ -121,15 +128,19 @@ class TransactionsViewModel @Inject constructor(
             val matchesEnd = filter.endDateEpochDay == null || tx.transactionDateEpochDay <= filter.endDateEpochDay
             matchesQuery && matchesType && matchesCat && matchesStart && matchesEnd
         }
+        val sorted = when (filter.sortOrder) {
+            TransactionSortOrder.NEWEST -> filtered
+            TransactionSortOrder.HIGHEST_AMOUNT -> filtered.sortedByDescending { it.transaction.amountMinor }
+        }
         var exp = 0L
         var inc = 0L
-        filtered.forEach { item ->
+        sorted.forEach { item ->
             if (item.transaction.type == TransactionType.EXPENSE) exp += item.transaction.amountMinor
             else inc += item.transaction.amountMinor
         }
         TransactionHistoryUiState(
-            transactions = filtered,
-            groupedByDate = filtered.groupBy { it.transaction.transactionDateEpochDay },
+            transactions = sorted,
+            groupedByDate = sorted.groupBy { it.transaction.transactionDateEpochDay },
             filteredExpenseMinor = exp,
             filteredIncomeMinor = inc,
             categories = categories,
@@ -173,6 +184,9 @@ class TransactionsViewModel @Inject constructor(
     fun updateSearchQuery(query: String) = _filter.update { it.copy(searchQuery = query) }
     fun updateTypeFilter(type: TransactionType?) = _filter.update { it.copy(typeFilter = type) }
     fun updateCategoryFilter(catId: Long?) = _filter.update { it.copy(categoryIdFilter = catId) }
+    fun updateSortOrder(order: TransactionSortOrder) = _filter.update { it.copy(sortOrder = order) }
+    fun updateDateRange(startEpochDay: Long?, endEpochDay: Long?) =
+        _filter.update { it.copy(startDateEpochDay = startEpochDay, endDateEpochDay = endEpochDay) }
     fun clearFilters() {
         _filter.value = TransactionHistoryFilter()
     }
@@ -292,6 +306,80 @@ class TransactionsViewModel @Inject constructor(
         }
     }
 
+    fun deleteExpenseWithUndo(
+        transactionId: Long,
+        onDeleted: (com.weekwise.app.data.entity.TransactionEntity) -> Unit,
+        onError: (String) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val existing = transactionRepository.getById(transactionId)
+            if (existing == null || existing.type != TransactionType.EXPENSE) {
+                onError("Only expenses can be swipe-deleted.")
+                return@launch
+            }
+            recordExpenseUseCase.deleteExpense(transactionId)
+                .onSuccess { onDeleted(existing) }
+                .onFailure { err -> onError(err.message ?: "Could not delete expense.") }
+        }
+    }
+
+    fun restoreDeletedExpense(tx: com.weekwise.app.data.entity.TransactionEntity) {
+        viewModelScope.launch {
+            recordExpenseUseCase.saveExpense(
+                cycleId = tx.budgetCycleId,
+                amountMinor = tx.amountMinor,
+                categoryId = tx.categoryId,
+                title = tx.title,
+                description = tx.description,
+                dateEpochDay = tx.transactionDateEpochDay,
+                paymentMethod = tx.paymentMethod,
+                notes = tx.notes
+            )
+        }
+    }
+
+    fun duplicateTransaction(
+        transactionId: Long,
+        onDuplicated: () -> Unit,
+        onError: (String) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val tx = transactionRepository.getById(transactionId)
+            if (tx == null) {
+                onError("Transaction not found.")
+                return@launch
+            }
+            val today = DateUtils.todayEpochDay()
+            val result = if (tx.type == TransactionType.EXPENSE) {
+                recordExpenseUseCase.saveExpense(
+                    cycleId = tx.budgetCycleId,
+                    amountMinor = tx.amountMinor,
+                    categoryId = tx.categoryId,
+                    title = tx.title,
+                    description = tx.description,
+                    dateEpochDay = today,
+                    paymentMethod = tx.paymentMethod,
+                    notes = tx.notes
+                )
+            } else {
+                recordIncomeUseCase(
+                    cycleId = tx.budgetCycleId,
+                    amountMinor = tx.amountMinor,
+                    categoryId = tx.categoryId,
+                    sourceName = tx.title,
+                    description = tx.description,
+                    dateEpochDay = today,
+                    allocation = tx.incomeAllocation ?: IncomeAllocation.SPENDING,
+                    savingsPortionMinor = tx.incomeSavingsMinor,
+                    targetSavingsAccountId = tx.targetSavingsAccountId,
+                    notes = tx.notes
+                )
+            }
+            result.onSuccess { onDuplicated() }
+                .onFailure { err -> onError(err.message ?: "Could not duplicate transaction.") }
+        }
+    }
+
     // Income Form
     fun loadIncomeForEdit(transactionId: Long?) {
         if (transactionId == null || transactionId <= 0L) {
@@ -312,7 +400,8 @@ class TransactionsViewModel @Inject constructor(
                 splitSavingsText = if (tx.incomeAllocation == IncomeAllocation.SPLIT) {
                     CurrencyFormatter.minorToEditableString(tx.incomeSavingsMinor)
                 } else "",
-                selectedSavingsAccountId = tx.targetSavingsAccountId
+                selectedSavingsAccountId = tx.targetSavingsAccountId,
+                notes = tx.notes
             )
         }
     }
@@ -322,6 +411,7 @@ class TransactionsViewModel @Inject constructor(
     fun updateIncomeSource(name: String) = _incomeForm.update { it.copy(selectedSourceName = name, errorMessage = null) }
     fun updateIncomeCategory(id: Long) = _incomeForm.update { it.copy(selectedCategoryId = id) }
     fun updateIncomeDescription(v: String) = _incomeForm.update { it.copy(description = v) }
+    fun updateIncomeNotes(v: String) = _incomeForm.update { it.copy(notes = v) }
     fun updateIncomeDate(epochDay: Long) = _incomeForm.update { it.copy(dateEpochDay = epochDay) }
     fun updateIncomeAllocation(allocation: IncomeAllocation) = _incomeForm.update { it.copy(allocation = allocation, errorMessage = null) }
     fun updateSplitSavingsText(v: String) = _incomeForm.update { it.copy(splitSavingsText = v, errorMessage = null) }
@@ -369,7 +459,8 @@ class TransactionsViewModel @Inject constructor(
                 dateEpochDay = state.dateEpochDay,
                 allocation = state.allocation,
                 savingsPortionMinor = splitSavingsMinor,
-                targetSavingsAccountId = state.selectedSavingsAccountId ?: savingsAccounts.value.firstOrNull()?.id
+                targetSavingsAccountId = state.selectedSavingsAccountId ?: savingsAccounts.value.firstOrNull()?.id,
+                notes = state.notes
             )
             _incomeForm.update { it.copy(isSaving = false) }
             result.onSuccess {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.CircularProgressIndicator
@@ -127,6 +128,17 @@ fun TransactionDetailsScreen(
                 },
                 actions = {
                     if (item != null) {
+                        IconButton(
+                            onClick = {
+                                viewModel.duplicateTransaction(
+                                    transactionId = transactionId,
+                                    onDuplicated = onBack,
+                                    onError = { deleteError = it }
+                                )
+                            }
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = "Duplicate")
+                        }
                         IconButton(
                             onClick = {
                                 if (item?.transaction?.type == TransactionType.INCOME) {

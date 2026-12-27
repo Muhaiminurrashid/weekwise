@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -27,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -149,6 +151,19 @@ fun AddExpenseScreen(
                         label = "Amount",
                         currencySymbol = CurrencyFormatter.symbolFor(currencyCode)
                     )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val symbol = CurrencyFormatter.symbolFor(currencyCode)
+                        listOf(50L, 100L, 500L).forEach { preset ->
+                            SuggestionChip(
+                                onClick = {
+                                    val currentMinor = CurrencyFormatter.parseToMinorUnits(form.amountText) ?: 0L
+                                    val updated = currentMinor + (preset * 100L)
+                                    viewModel.updateExpenseAmount(CurrencyFormatter.minorToEditableString(updated))
+                                },
+                                label = { Text("+$symbol$preset") }
+                            )
+                        }
+                    }
                     OutlinedTextField(
                         value = form.title,
                         onValueChange = viewModel::updateExpenseTitle,
@@ -305,11 +320,19 @@ fun AddExpenseScreen(
                     .fillMaxWidth()
                     .height(46.dp)
             ) {
-                Text(
-                    text = if (transactionId != null) "Update Expense" else "Save Expense",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
+                if (form.isSaving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                } else {
+                    Text(
+                        text = if (transactionId != null) "Update Expense" else "Save Expense",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))

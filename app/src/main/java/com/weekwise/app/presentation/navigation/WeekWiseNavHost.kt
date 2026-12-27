@@ -268,7 +268,8 @@ fun WeekWiseNavHost() {
                         onTransactionClick = { id ->
                             navController.navigate(Screen.TransactionDetails.createRoute(id))
                         },
-                        onAddExpense = { navController.navigate(Screen.AddExpense.createRoute()) }
+                        onAddExpense = { navController.navigate(Screen.AddExpense.createRoute()) },
+                        onAddIncome = { navController.navigate(Screen.AddIncome.createRoute()) }
                     )
                 }
 
