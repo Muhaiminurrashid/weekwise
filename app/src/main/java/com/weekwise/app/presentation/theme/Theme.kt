@@ -2,6 +2,9 @@ package com.weekwise.app.presentation.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.CardColors
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -63,9 +66,27 @@ fun screenContainerColor(): Color {
 @Composable
 fun cardContainerColor(): Color {
     return if (LocalHasCustomBackground.current) {
-        MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
     } else {
         MaterialTheme.colorScheme.surface
+    }
+}
+
+@Composable
+fun weekWiseCardColors(): CardColors {
+    return CardDefaults.cardColors(
+        containerColor = cardContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface
+    )
+}
+
+@Composable
+fun cardBorderColor(): Color {
+    val base = LocalExtraColors.current.cardBorder
+    return if (LocalHasCustomBackground.current) {
+        base.copy(alpha = 0.55f)
+    } else {
+        base.copy(alpha = 0.75f)
     }
 }
 
@@ -108,7 +129,8 @@ fun WeekWiseTheme(
 
     CompositionLocalProvider(
         LocalExtraColors provides extraColors,
-        LocalHasCustomBackground provides hasCustomBackground
+        LocalHasCustomBackground provides hasCustomBackground,
+        LocalContentColor provides colorScheme.onBackground
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

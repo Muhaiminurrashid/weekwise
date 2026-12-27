@@ -61,8 +61,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
+import com.weekwise.app.presentation.theme.cardBorderColor
 import com.weekwise.app.presentation.theme.cardContainerColor
 import com.weekwise.app.presentation.theme.screenContainerColor
+import com.weekwise.app.presentation.theme.weekWiseCardColors
 import java.io.File
 import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
@@ -201,8 +203,8 @@ fun ThemeSelectionScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
                 LiveThemePreviewCard(
@@ -292,8 +294,8 @@ fun ThemeSelectionScreen(
                     }
 
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-                        border = BorderStroke(1.dp, extra.cardBorder),
+                        colors = weekWiseCardColors(),
+                        border = BorderStroke(0.75.dp, cardBorderColor()),
                         shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.alpha(if (isDarkActive) 1f else 0.6f)
                     ) {
@@ -428,8 +430,8 @@ private fun LiveThemePreviewCard(
     val heroEnd by animateColorAsState(targetValue = extra.heroEnd, label = "heroEnd")
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-        border = BorderStroke(1.dp, extra.cardBorder),
+        colors = weekWiseCardColors(),
+        border = BorderStroke(0.75.dp, cardBorderColor()),
         shape = MaterialTheme.shapes.large
     ) {
         Column(
@@ -536,7 +538,7 @@ private fun ThemePaletteCard(
 ) {
     val preview = palette.previewColors()
     Card(
-        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
+        colors = weekWiseCardColors(),
         border = BorderStroke(
             width = if (selected) 2.dp else 1.dp,
             color = if (selected) MaterialTheme.colorScheme.primary else borderColor
@@ -794,7 +796,7 @@ private fun CustomBackgroundCard(
             subtitle = "Use a PNG, GIF, JPG, or WebP across the app"
         )
         Card(
-            colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
+            colors = weekWiseCardColors(),
             border = BorderStroke(1.dp, borderColor),
             shape = MaterialTheme.shapes.medium
         ) {

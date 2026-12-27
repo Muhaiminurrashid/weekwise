@@ -64,8 +64,10 @@ import com.weekwise.app.presentation.components.EmptyStateView
 import com.weekwise.app.presentation.components.TransactionRow
 import com.weekwise.app.presentation.cycles.EditBudgetCycleDialog
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.cardBorderColor
 import com.weekwise.app.presentation.theme.cardContainerColor
 import com.weekwise.app.presentation.theme.screenContainerColor
+import com.weekwise.app.presentation.theme.weekWiseCardColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -129,6 +131,7 @@ fun HomeDashboardScreen(
     val containerColor = screenContainerColor()
     Scaffold(
         containerColor = containerColor,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -218,12 +221,12 @@ fun HomeDashboardScreen(
 
                 LazyColumn(
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 8.dp,
-                        bottom = 24.dp
+                        start = 14.dp,
+                        end = 14.dp,
+                        top = 4.dp,
+                        bottom = 16.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding)
@@ -232,14 +235,15 @@ fun HomeDashboardScreen(
                         item {
                             Card(
                                 colors = CardDefaults.cardColors(
-                                    containerColor = extra.warningContainer
+                                    containerColor = extra.warningContainer.copy(alpha = 0.90f)
                                 ),
+                                border = BorderStroke(0.75.dp, cardBorderColor()),
                                 shape = MaterialTheme.shapes.medium
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(14.dp),
+                                        .padding(12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -301,10 +305,8 @@ fun HomeDashboardScreen(
                     if (state.recentTransactions.isEmpty()) {
                         item {
                             Card(
-                                colors = CardDefaults.cardColors(
-                                    containerColor = cardContainerColor()
-                                ),
-                                border = BorderStroke(0.5.dp, extra.cardBorder),
+                                colors = weekWiseCardColors(),
+                                border = BorderStroke(0.75.dp, cardBorderColor()),
                                 shape = MaterialTheme.shapes.medium
                             ) {
                                 EmptyStateView(
@@ -359,7 +361,7 @@ private fun QuickActionsRow(
         )
         QuickActionButton(
             icon = Icons.Rounded.EditCalendar,
-            label = "Edit Week",
+            label = "Edit",
             tint = MaterialTheme.colorScheme.secondary,
             onClick = onEditWeek,
             modifier = Modifier.weight(1f)
@@ -448,41 +450,41 @@ private fun QuickActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val extra = LocalExtraColors.current
     Surface(
         onClick = onClick,
         color = cardContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(0.5.dp, extra.cardBorder),
+        border = BorderStroke(0.75.dp, cardBorderColor()),
         modifier = modifier
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 14.dp, horizontal = 4.dp)
+                .padding(vertical = 9.dp, horizontal = 6.dp)
         ) {
             Surface(
                 color = tint.copy(alpha = 0.14f),
                 shape = CircleShape,
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier.size(24.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
-                        contentDescription = label,
+                        contentDescription = null,
                         tint = tint,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(14.dp)
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.width(5.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 textAlign = TextAlign.Center,
-                maxLines = 1
+                maxLines = 2
             )
         }
     }

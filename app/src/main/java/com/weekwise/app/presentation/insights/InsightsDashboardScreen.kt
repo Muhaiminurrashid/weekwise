@@ -42,8 +42,9 @@ import com.weekwise.app.presentation.components.EmptyStateView
 import com.weekwise.app.presentation.components.HealthBadge
 import com.weekwise.app.presentation.components.WeeklySpendingBarChart
 import com.weekwise.app.presentation.theme.LocalExtraColors
-import com.weekwise.app.presentation.theme.cardContainerColor
+import com.weekwise.app.presentation.theme.cardBorderColor
 import com.weekwise.app.presentation.theme.screenContainerColor
+import com.weekwise.app.presentation.theme.weekWiseCardColors
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,21 +92,21 @@ fun InsightsDashboardScreen(
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
             ) {
                 item {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-                        border = BorderStroke(0.5.dp, extra.cardBorder),
+                        colors = weekWiseCardColors(),
+                        border = BorderStroke(0.75.dp, cardBorderColor()),
                         shape = MaterialTheme.shapes.medium
                     ) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -167,8 +168,8 @@ fun InsightsDashboardScreen(
                         val delta = snapshot.expenseDeltaPercentage
                         val sign = if (delta >= 0) "+" else ""
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-                            border = BorderStroke(0.5.dp, extra.cardBorder),
+                            colors = weekWiseCardColors(),
+                            border = BorderStroke(0.75.dp, cardBorderColor()),
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Row(
@@ -203,8 +204,8 @@ fun InsightsDashboardScreen(
                 if (snapshot.categoryBreakdowns.isNotEmpty()) {
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-                            border = BorderStroke(0.5.dp, extra.cardBorder),
+                            colors = weekWiseCardColors(),
+                            border = BorderStroke(0.75.dp, cardBorderColor()),
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Column(
@@ -260,8 +261,8 @@ private fun MetricTile(
 ) {
     val extra = LocalExtraColors.current
     Card(
-        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-        border = BorderStroke(0.5.dp, extra.cardBorder),
+        colors = weekWiseCardColors(),
+        border = BorderStroke(0.75.dp, cardBorderColor()),
         shape = MaterialTheme.shapes.medium,
         modifier = modifier
     ) {
