@@ -1,0 +1,189 @@
+package com.weekwise.app.presentation.savings
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.weekwise.app.core.util.CurrencyFormatter
+import com.weekwise.app.presentation.components.AmountInputField
+import com.weekwise.app.presentation.theme.LocalExtraColors
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SavingsGoalDetailsScreen(
+    accountId: Long,
+    onBack: () -> Unit,
+    onAddTransaction: (Long, Boolean) -> Unit,
+    viewModel: SavingsViewModel = hiltViewModel()
+) {
+    val goal by viewModel.observeGoal(accountId).collectAsStateWithLifecycle(initialValue = null)
+    val transactions by viewModel.observeGoalTransactions(accountId).collectAsStateWithLifecycle(initialValue = emptyList())
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val extra = LocalExtraColors.current
+    var showEditDialog by remember { mutableStateOf(false) }
+
+    val currentGoal = goal
+    if (showEditDialog && currentGoal != null) {
+        var name by remember { mutableStateOf(currentGoal.name) }
+        var target by remember { mutableStateOf(CurrencyFormatter.minorToEditableString(currentGoal.targetAmountMinor)) }
+        AlertDialog(
+            onDismissRequest = { showEditDialog = false },
+            title = { Text("Edit Savings Goal") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Goal Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    AmountInputField(
+                        value = target,
+                        onValueChange = { target = it },
+                        label = "Target Amount",
+                        currencySymbol = CurrencyFormatter.symbolFor(uiState.currencyCode)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.updateGoalTarget(currentGoal, name, target)
+                    showEditDialog = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(currentGoal?.name ?: "Savings Goal") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    if (currentGoal != null) {
+                        IconButton(onClick = { showEditDialog = true }) {
+                            Icon(Icons.Rounded.Edit, contentDescription = "Edit Goal")
+                        }
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        if (currentGoal != null) {
+            val progress = if (currentGoal.targetAmountMinor <= 0L) 0f
+            else (currentGoal.currentBalanceMinor.toFloat() / currentGoal.targetAmountMinor.toFloat()).coerceIn(0f, 1f)
+
+            LazyColumn(
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            ) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, extra.cardBorder),
+                        shape = MaterialTheme.shapes.large
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("Current Balance", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                text = CurrencyFormatter.format(currentGoal.currentBalanceMinor, uiState.currencyCode),
+                                style = MaterialTheme.typography.displaySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                color = MaterialTheme.colorScheme.secondary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(10.dp)
+                                    .clip(RoundedCornerShape(50))
+                            )
+                            Text(
+                                text = "${(progress * 100f).roundToInt()}% of ${
+                                    CurrencyFormatter.format(currentGoal.targetAmountMinor, uiState.currencyCode)
+                                } target",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Button(
+                                    onClick = { onAddTransaction(accountId, false) },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Deposit") }
+                                OutlinedButton(
+                                    onClick = { onAddTransaction(accountId, true) },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Withdraw") }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Text("History", style = MaterialTheme.typography.titleMedium)
+                }
+
+                items(transactions, key = { it.id }) { tx ->
+                    SavingsTransactionRow(tx = tx, currencyCode = uiState.currencyCode)
+                }
+            }
+        }
+    }
+}

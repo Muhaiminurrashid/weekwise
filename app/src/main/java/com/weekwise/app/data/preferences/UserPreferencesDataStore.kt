@@ -1,0 +1,127 @@
+package com.weekwise.app.data.preferences
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.weekwise.app.presentation.theme.ThemeMode
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.time.DayOfWeek
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "weekwise_prefs")
+
+data class UserPreferences(
+    val userName: String = "",
+    val currencyCode: String = "BDT",
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val cycleStartDay: DayOfWeek = DayOfWeek.SATURDAY,
+    val defaultCycleDurationDays: Int = 7,
+    val defaultWeeklyIncomeMinor: Long = 150_000L,
+    val defaultSavingsMinor: Long = 40_000L,
+    val onboardingCompleted: Boolean = false,
+    val notificationsEnabled: Boolean = false,
+    val dailyReminderEnabled: Boolean = true,
+    val spendingWarningEnabled: Boolean = true,
+    val weeklyReportEnabled: Boolean = true
+)
+
+@Singleton
+class UserPreferencesDataStore @Inject constructor(
+    @ApplicationContext private val context: Context
+) {
+    private object Keys {
+        val USER_NAME = stringPreferencesKey("user_name")
+        val CURRENCY_CODE = stringPreferencesKey("currency_code")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val CYCLE_START_DAY = stringPreferencesKey("cycle_start_day")
+        val CYCLE_DURATION_DAYS = intPreferencesKey("cycle_duration_days")
+        val DEFAULT_WEEKLY_INCOME = longPreferencesKey("default_weekly_income_minor")
+        val DEFAULT_SAVINGS = longPreferencesKey("default_savings_minor")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
+        val DAILY_REMINDER_ENABLED = booleanPreferencesKey("daily_reminder_enabled")
+        val SPENDING_WARNING_ENABLED = booleanPreferencesKey("spending_warning_enabled")
+        val WEEKLY_REPORT_ENABLED = booleanPreferencesKey("weekly_report_enabled")
+    }
+
+    val preferences: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
+        UserPreferences(
+            userName = prefs[Keys.USER_NAME] ?: "",
+            currencyCode = prefs[Keys.CURRENCY_CODE] ?: "BDT",
+            themeMode = prefs[Keys.THEME_MODE]?.let {
+                runCatching { ThemeMode.valueOf(it) }.getOrDefault(ThemeMode.SYSTEM)
+            } ?: ThemeMode.SYSTEM,
+            cycleStartDay = prefs[Keys.CYCLE_START_DAY]?.let {
+                runCatching { DayOfWeek.valueOf(it) }.getOrDefault(DayOfWeek.SATURDAY)
+            } ?: DayOfWeek.SATURDAY,
+            defaultCycleDurationDays = prefs[Keys.CYCLE_DURATION_DAYS] ?: 7,
+            defaultWeeklyIncomeMinor = prefs[Keys.DEFAULT_WEEKLY_INCOME] ?: 150_000L,
+            defaultSavingsMinor = prefs[Keys.DEFAULT_SAVINGS] ?: 40_000L,
+            onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+            notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: false,
+            dailyReminderEnabled = prefs[Keys.DAILY_REMINDER_ENABLED] ?: true,
+            spendingWarningEnabled = prefs[Keys.SPENDING_WARNING_ENABLED] ?: true,
+            weeklyReportEnabled = prefs[Keys.WEEKLY_REPORT_ENABLED] ?: true
+        )
+    }
+
+    suspend fun updateProfile(name: String, currencyCode: String) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.USER_NAME] = name.trim()
+            prefs[Keys.CURRENCY_CODE] = currencyCode
+        }
+    }
+
+    suspend fun updateBudgetDefaults(
+        weeklyIncomeMinor: Long,
+        savingsMinor: Long,
+        cycleStartDay: DayOfWeek,
+        durationDays: Int
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.DEFAULT_WEEKLY_INCOME] = weeklyIncomeMinor
+            prefs[Keys.DEFAULT_SAVINGS] = savingsMinor
+            prefs[Keys.CYCLE_START_DAY] = cycleStartDay.name
+            prefs[Keys.CYCLE_DURATION_DAYS] = durationDays.coerceIn(1, 31)
+        }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.ONBOARDING_COMPLETED] = completed
+        }
+    }
+
+    suspend fun setThemeMode(themeMode: ThemeMode) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.THEME_MODE] = themeMode.name
+        }
+    }
+
+    suspend fun updateNotificationPreferences(
+        enabled: Boolean,
+        dailyReminder: Boolean,
+        spendingWarning: Boolean,
+        weeklyReport: Boolean
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.NOTIFICATIONS_ENABLED] = enabled
+            prefs[Keys.DAILY_REMINDER_ENABLED] = dailyReminder
+            prefs[Keys.SPENDING_WARNING_ENABLED] = spendingWarning
+            prefs[Keys.WEEKLY_REPORT_ENABLED] = weeklyReport
+        }
+    }
+
+    suspend fun clearAll() {
+        context.dataStore.edit { it.clear() }
+    }
+}

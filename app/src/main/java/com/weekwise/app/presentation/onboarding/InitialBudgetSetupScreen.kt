@@ -1,0 +1,214 @@
+package com.weekwise.app.presentation.onboarding
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.weekwise.app.core.util.CurrencyFormatter
+import com.weekwise.app.core.util.DateUtils
+import com.weekwise.app.presentation.components.AmountInputField
+import com.weekwise.app.presentation.theme.LocalExtraColors
+import java.time.DayOfWeek
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun InitialBudgetSetupScreen(
+    viewModel: OnboardingViewModel,
+    onBack: () -> Unit,
+    onSetupCompleted: () -> Unit
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val extra = LocalExtraColors.current
+    val symbol = CurrencyFormatter.symbolFor(state.currencyCode)
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Initial Budget Setup") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            AmountInputField(
+                value = state.weeklyIncomeText,
+                onValueChange = viewModel::updateWeeklyIncome,
+                label = "Weekly Income",
+                currencySymbol = symbol
+            )
+
+            AmountInputField(
+                value = state.savingsTargetText,
+                onValueChange = viewModel::updateSavingsTarget,
+                label = "Preferred Savings Allocation",
+                currencySymbol = symbol
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Budget Cycle Start Day",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    DayOfWeek.entries.forEach { day ->
+                        FilterChip(
+                            selected = state.cycleStartDay == day,
+                            onClick = { viewModel.updateCycleStartDay(day) },
+                            label = { Text(DateUtils.dayOfWeekDisplayName(day).take(3)) }
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Budget Duration",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(7, 14, 30).forEach { days ->
+                        FilterChip(
+                            selected = state.durationDays == days,
+                            onClick = { viewModel.updateDurationDays(days) },
+                            label = { Text("$days days") }
+                        )
+                    }
+                }
+            }
+
+            // Live Confirmation Summary Card
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                shape = MaterialTheme.shapes.medium
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "First Week Summary",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    SummaryRow(
+                        label = "Weekly Income",
+                        value = CurrencyFormatter.format(state.incomeMinor, state.currencyCode)
+                    )
+                    SummaryRow(
+                        label = "Savings Allocation",
+                        value = "- ${CurrencyFormatter.format(state.savingsMinor, state.currencyCode)}"
+                    )
+                    HorizontalDivider(color = extra.cardBorder)
+                    SummaryRow(
+                        label = "Available Spending Budget",
+                        value = CurrencyFormatter.format(state.spendingBudgetMinor, state.currencyCode),
+                        bold = true
+                    )
+                    SummaryRow(
+                        label = "Initial Daily Budget (${state.durationDays} days)",
+                        value = CurrencyFormatter.format(
+                            state.dailyBudgetMinor,
+                            state.currencyCode,
+                            showDecimalsIfWhole = true
+                        ),
+                        bold = true
+                    )
+                }
+            }
+
+            if (state.errorMessage != null) {
+                Text(
+                    text = state.errorMessage!!,
+                    color = extra.danger,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Button(
+                onClick = { viewModel.completeSetup(onSetupCompleted) },
+                enabled = !state.isSaving,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+            ) {
+                if (state.isSaving) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("Confirm & Start First Week", style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryRow(label: String, value: String, bold: Boolean = false) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium
+        )
+    }
+}
