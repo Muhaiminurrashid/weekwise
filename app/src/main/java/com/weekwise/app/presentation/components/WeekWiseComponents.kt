@@ -1,24 +1,42 @@
 package com.weekwise.app.presentation.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
@@ -39,17 +57,33 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.data.entity.TransactionType
@@ -72,7 +106,8 @@ fun HealthBadge(
     modifier: Modifier = Modifier
 ) {
     val extra = LocalExtraColors.current
-    val (bg, fg, label) = when (health) {
+    val reducedMotion = rememberReducedMotion()
+    val (targetBg, targetFg, label) = when (health) {
         BudgetHealth.HEALTHY -> Triple(
             extra.successContainer,
             extra.success,
@@ -90,11 +125,40 @@ fun HealthBadge(
         )
     }
 
+    val bg by animateColorAsState(
+        targetValue = targetBg,
+        animationSpec = if (reducedMotion) tween(0) else tween(260),
+        label = "healthBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = targetFg,
+        animationSpec = if (reducedMotion) tween(0) else tween(260),
+        label = "healthFg"
+    )
+
+    val dotScale = if (health == BudgetHealth.OVERSPENDING && !reducedMotion) {
+        val pulse = rememberInfiniteTransition(label = "overspendPulse")
+        val scale by pulse.animateFloat(
+            initialValue = 0.85f,
+            targetValue = 1.35f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(750, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "dotScale"
+        )
+        scale
+    } else {
+        1f
+    }
+
     Surface(
         color = bg,
         shape = RoundedCornerShape(50),
         border = BorderStroke(0.5.dp, fg.copy(alpha = 0.22f)),
-        modifier = modifier
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = "Budget status: $label"
+        }
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -104,15 +168,28 @@ fun HealthBadge(
             Box(
                 modifier = Modifier
                     .size(6.dp)
+                    .graphicsLayer {
+                        scaleX = dotScale
+                        scaleY = dotScale
+                    }
                     .clip(CircleShape)
                     .background(fg)
             )
-            Text(
-                text = label.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = fg,
-                fontWeight = FontWeight.SemiBold
-            )
+            AnimatedContent(
+                targetState = label,
+                transitionSpec = {
+                    if (reducedMotion) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                    else fadeIn(tween(200)) togetherWith fadeOut(tween(150))
+                },
+                label = "healthLabel"
+            ) { text ->
+                Text(
+                    text = text.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = fg,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
     }
 }
@@ -130,15 +207,22 @@ fun BalanceHeroCard(
 ) {
     val extra = LocalExtraColors.current
     val hasCustomBg = LocalHasCustomBackground.current
+    val haptic = LocalHapticFeedback.current
+    val reducedMotion = rememberReducedMotion()
     val heroBg = extra.heroStart.copy(alpha = if (hasCustomBg) 0.90f else 1f)
     val rawFraction = (metrics.spentPercentage / 100.0).toFloat().coerceIn(0f, 1f)
     val spentPct = metrics.spentPercentage.roundToInt().coerceIn(0, 999)
 
-    val progressBarColor = when (metrics.budgetHealth) {
+    val targetProgressBarColor = when (metrics.budgetHealth) {
         BudgetHealth.HEALTHY -> Color.White
         BudgetHealth.WARNING -> extra.warning
         BudgetHealth.OVERSPENDING -> extra.danger
     }
+    val progressBarColor by animateColorAsState(
+        targetValue = targetProgressBarColor,
+        animationSpec = if (reducedMotion) tween(0) else tween(300),
+        label = "heroProgressColor"
+    )
 
     BentoCard(
         modifier = modifier.fillMaxWidth(),
@@ -162,15 +246,11 @@ fun BalanceHeroCard(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = CurrencyFormatter.format(
-                        metrics.remainingSpendingBudgetMinor,
-                        currencyCode
-                    ),
+                AnimatedCurrencyText(
+                    amountMinor = metrics.remainingSpendingBudgetMinor,
+                    currencyCode = currencyCode,
                     style = MaterialTheme.typography.displayMedium,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = Color.White
                 )
                 Text(
                     text = if (metrics.isCycleEnded) {
@@ -202,14 +282,24 @@ fun BalanceHeroCard(
             ) {
                 HeroFooterMetric(
                     label = "INCOME",
-                    value = CurrencyFormatter.format(metrics.totalIncomeMinor, currencyCode)
+                    amountMinor = metrics.totalIncomeMinor,
+                    currencyCode = currencyCode
                 )
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                     modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
                         .clip(MaterialTheme.shapes.small)
-                        .clickable(onClick = onEditSavings)
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = "Edit planned savings",
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onEditSavings()
+                            }
+                        )
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -222,22 +312,23 @@ fun BalanceHeroCard(
                         )
                         Icon(
                             imageVector = Icons.Rounded.Edit,
-                            contentDescription = "Edit savings",
+                            contentDescription = null,
                             tint = Color.White.copy(alpha = 0.72f),
                             modifier = Modifier.size(11.dp)
                         )
                     }
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = CurrencyFormatter.format(metrics.plannedSavingsMinor, currencyCode),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = Color.White,
-                        fontWeight = FontWeight.SemiBold
+                    AnimatedCurrencyText(
+                        amountMinor = metrics.plannedSavingsMinor,
+                        currencyCode = currencyCode,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White
                     )
                 }
                 HeroFooterMetric(
                     label = "SPENT",
-                    value = CurrencyFormatter.format(metrics.totalExpensesMinor, currencyCode),
+                    amountMinor = metrics.totalExpensesMinor,
+                    currencyCode = currencyCode,
                     alignment = Alignment.End
                 )
             }
@@ -248,7 +339,8 @@ fun BalanceHeroCard(
 @Composable
 private fun HeroFooterMetric(
     label: String,
-    value: String,
+    amountMinor: Long,
+    currencyCode: String,
     alignment: Alignment.Horizontal = Alignment.Start
 ) {
     Column(horizontalAlignment = alignment) {
@@ -258,11 +350,11 @@ private fun HeroFooterMetric(
             color = Color.White.copy(alpha = 0.68f)
         )
         Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleSmall,
-            color = Color.White,
-            fontWeight = FontWeight.SemiBold
+        AnimatedCurrencyText(
+            amountMinor = amountMinor,
+            currencyCode = currencyCode,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = Color.White
         )
     }
 }
@@ -271,11 +363,20 @@ private fun HeroFooterMetric(
 fun WeeklySpendingBarChart(
     dailySpending: List<DailySpendingPoint>,
     currencyCode: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    dailyTargetMinor: Long? = null
 ) {
-    val maxAmount = max(1L, dailySpending.maxOfOrNull { it.amountMinor } ?: 1L)
-    val today = DateUtils.todayEpochDay()
-    val weekTotal = dailySpending.sumOf { it.amountMinor }
+    val haptic = LocalHapticFeedback.current
+    val reducedMotion = rememberReducedMotion()
+    val maxAmount = remember(dailySpending, dailyTargetMinor) {
+        max(1L, maxOf(dailySpending.maxOfOrNull { it.amountMinor } ?: 1L, dailyTargetMinor ?: 0L))
+    }
+    val today = remember { DateUtils.todayEpochDay() }
+    val weekTotal = remember(dailySpending) { dailySpending.sumOf { it.amountMinor } }
+    var selectedEpochDay by remember(dailySpending) { mutableStateOf<Long?>(null) }
+    val selectedPoint = remember(selectedEpochDay, dailySpending) {
+        dailySpending.firstOrNull { it.epochDay == selectedEpochDay }
+    }
 
     BentoCard(
         modifier = modifier.fillMaxWidth(),
@@ -299,8 +400,9 @@ fun WeeklySpendingBarChart(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     shape = RoundedCornerShape(50)
                 ) {
-                    Text(
-                        text = CurrencyFormatter.format(weekTotal, currencyCode),
+                    AnimatedCurrencyText(
+                        amountMinor = weekTotal,
+                        currencyCode = currencyCode,
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -308,82 +410,220 @@ fun WeeklySpendingBarChart(
                 }
             }
 
-            Row(
+            AnimatedVisibility(visible = selectedPoint != null) {
+                selectedPoint?.let { pt ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = DateUtils.formatRelativeDate(pt.epochDay),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = CurrencyFormatter.format(pt.amountMinor, currencyCode),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+
+            val primaryColor = MaterialTheme.colorScheme.primary
+            val mutedBarColor = primaryColor.copy(alpha = 0.34f)
+            val emptyBarColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
+            val targetLineColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.40f)
+            val targetRatio = dailyTargetMinor?.takeIf { it > 0L }?.let {
+                (it.toFloat() / maxAmount.toFloat()).coerceIn(0.05f, 1f)
+            }
+
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(112.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.Bottom
+                    .height(118.dp)
             ) {
-                dailySpending.forEach { point ->
-                    val targetRatio = (point.amountMinor.toFloat() / maxAmount.toFloat()).coerceIn(0f, 1f)
-                    val animatedRatio by animateFloatAsState(
-                        targetValue = max(0.05f, targetRatio),
-                        animationSpec = tween(durationMillis = 480),
-                        label = "bar_${point.epochDay}"
-                    )
-                    val isToday = point.epochDay == today
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Bottom,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
+                if (dailySpending.size > 7) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom
                     ) {
-                        if (point.amountMinor > 0L) {
-                            Text(
-                                text = CurrencyFormatter.format(point.amountMinor, currencyCode),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (isToday) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        } else {
-                            Spacer(modifier = Modifier.height(14.dp))
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(0.62f),
-                            contentAlignment = Alignment.BottomCenter
-                        ) {
-                            Box(
+                        itemsIndexed(
+                            items = dailySpending,
+                            key = { _, p -> p.epochDay }
+                        ) { index, point ->
+                            DailySpendingBarItem(
+                                index = index,
+                                point = point,
+                                maxAmount = maxAmount,
+                                isToday = point.epochDay == today,
+                                isSelected = point.epochDay == selectedEpochDay,
+                                currencyCode = currencyCode,
+                                primaryColor = primaryColor,
+                                mutedBarColor = mutedBarColor,
+                                emptyBarColor = emptyBarColor,
+                                targetRatio = targetRatio,
+                                targetLineColor = targetLineColor,
+                                reducedMotion = reducedMotion,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    selectedEpochDay = if (selectedEpochDay == point.epochDay) null else point.epochDay
+                                },
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .fillMaxHeight(animatedRatio)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(
-                                        when {
-                                            isToday -> MaterialTheme.colorScheme.primary
-                                            point.amountMinor > 0L -> MaterialTheme.colorScheme.primary.copy(alpha = 0.34f)
-                                            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
-                                        }
-                                    )
+                                    .width(42.dp)
+                                    .fillMaxHeight()
                             )
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = point.dayLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isToday) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(4.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent
-                                )
-                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        dailySpending.forEachIndexed { index, point ->
+                            DailySpendingBarItem(
+                                index = index,
+                                point = point,
+                                maxAmount = maxAmount,
+                                isToday = point.epochDay == today,
+                                isSelected = point.epochDay == selectedEpochDay,
+                                currencyCode = currencyCode,
+                                primaryColor = primaryColor,
+                                mutedBarColor = mutedBarColor,
+                                emptyBarColor = emptyBarColor,
+                                targetRatio = targetRatio,
+                                targetLineColor = targetLineColor,
+                                reducedMotion = reducedMotion,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    selectedEpochDay = if (selectedEpochDay == point.epochDay) null else point.epochDay
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DailySpendingBarItem(
+    index: Int,
+    point: DailySpendingPoint,
+    maxAmount: Long,
+    isToday: Boolean,
+    isSelected: Boolean,
+    currencyCode: String,
+    primaryColor: Color,
+    mutedBarColor: Color,
+    emptyBarColor: Color,
+    targetRatio: Float?,
+    targetLineColor: Color,
+    reducedMotion: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val targetBarRatio = (point.amountMinor.toFloat() / maxAmount.toFloat()).coerceIn(0f, 1f)
+    var entered by remember(point.epochDay) { mutableStateOf(reducedMotion) }
+    LaunchedEffect(point.epochDay, reducedMotion) {
+        if (!reducedMotion && !entered) {
+            delay((index.coerceAtMost(10)) * 35L)
+            entered = true
+        }
+    }
+    val animatedRatio by animateFloatAsState(
+        targetValue = if (entered) max(0.05f, targetBarRatio) else 0.05f,
+        animationSpec = if (reducedMotion) tween(0) else tween(durationMillis = 440, easing = FastOutSlowInEasing),
+        label = "bar_${point.epochDay}"
+    )
+    val barColor by animateColorAsState(
+        targetValue = when {
+            isSelected || isToday -> primaryColor
+            point.amountMinor > 0L -> mutedBarColor
+            else -> emptyBarColor
+        },
+        animationSpec = if (reducedMotion) tween(0) else tween(180),
+        label = "barColor_${point.epochDay}"
+    )
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Bottom,
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClickLabel = "Inspect ${point.dayLabel} spending",
+                onClick = onClick
+            )
+    ) {
+        if (point.amountMinor > 0L) {
+            Text(
+                text = CurrencyFormatter.formatCompact(point.amountMinor, currencyCode),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isSelected || isToday) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        } else {
+            Spacer(modifier = Modifier.height(14.dp))
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Canvas(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(0.62f)
+        ) {
+            if (targetRatio != null) {
+                val y = size.height * (1f - targetRatio)
+                drawLine(
+                    color = targetLineColor,
+                    start = Offset(0f, y),
+                    end = Offset(size.width, y),
+                    strokeWidth = 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))
+                )
+            }
+            val barHeight = size.height * animatedRatio
+            val corner = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+            drawRoundRect(
+                color = barColor,
+                topLeft = Offset(0f, size.height - barHeight),
+                size = Size(size.width, barHeight),
+                cornerRadius = corner
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = point.dayLabel,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
+            color = if (isSelected || isToday) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(3.dp))
+        Box(
+            modifier = Modifier
+                .size(4.dp)
+                .clip(CircleShape)
+                .background(if (isToday) primaryColor else Color.Transparent)
+        )
     }
 }
 
@@ -522,14 +762,22 @@ fun AmountInputField(
     currencySymbol: String,
     modifier: Modifier = Modifier,
     isError: Boolean = false,
-    supportingText: String? = null
+    supportingText: String? = null,
+    imeAction: ImeAction = ImeAction.Next,
+    keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = { input ->
             val filtered = input.filter { it.isDigit() || it == '.' }
             if (filtered.count { it == '.' } <= 1) {
-                onValueChange(filtered)
+                val dotIdx = filtered.indexOf('.')
+                val capped = if (dotIdx >= 0 && filtered.length - dotIdx - 1 > 2) {
+                    filtered.substring(0, dotIdx + 3)
+                } else {
+                    filtered
+                }
+                onValueChange(capped)
             }
         },
         label = { Text(label) },
@@ -545,7 +793,11 @@ fun AmountInputField(
         singleLine = true,
         isError = isError,
         supportingText = supportingText?.let { { Text(it) } },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Decimal,
+            imeAction = imeAction
+        ),
+        keyboardActions = keyboardActions,
         shape = MaterialTheme.shapes.medium,
         colors = OutlinedTextFieldDefaults.colors(
             unfocusedBorderColor = cardBorderColor(),
