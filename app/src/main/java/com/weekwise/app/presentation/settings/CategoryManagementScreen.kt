@@ -1,7 +1,11 @@
 package com.weekwise.app.presentation.settings
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,10 +19,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -28,95 +35,123 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.weekwise.app.data.entity.CategoryEntity
 import com.weekwise.app.data.entity.TransactionType
 import com.weekwise.app.presentation.components.CategoryIconMapper
 import com.weekwise.app.presentation.theme.LocalExtraColors
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+private val categoryColorOptions = listOf(
+    "#2563EB",
+    "#0D9488",
+    "#16A34A",
+    "#EA580C",
+    "#DC2626",
+    "#9333EA",
+    "#DB2777",
+    "#475569"
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CategoryManagementScreen(
     onBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val incomeSources by viewModel.incomeSources.collectAsStateWithLifecycle()
+    val statusMsg by viewModel.statusMessage.collectAsStateWithLifecycle()
     val extra = LocalExtraColors.current
-    var showAddDialog by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    if (showAddDialog) {
-        var name by remember { mutableStateOf("") }
-        var selectedType by remember { mutableStateOf(TransactionType.EXPENSE) }
-        var selectedIcon by remember { mutableStateOf("category") }
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var showAddCategoryDialog by remember { mutableStateOf(false) }
+    var editingCategory by remember { mutableStateOf<CategoryEntity?>(null) }
+    var showAddSourceDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(statusMsg) {
+        if (statusMsg != null) {
+            snackbarHostState.showSnackbar(statusMsg!!)
+            viewModel.clearStatusMessage()
+        }
+    }
+
+    if (showAddCategoryDialog) {
+        CategoryFormDialog(
+            initialCategory = null,
+            onDismiss = { showAddCategoryDialog = false },
+            onSave = { name, icon, color, type ->
+                viewModel.addCustomCategory(name, icon, color, type)
+                showAddCategoryDialog = false
+            }
+        )
+    }
+
+    editingCategory?.let { cat ->
+        CategoryFormDialog(
+            initialCategory = cat,
+            onDismiss = { editingCategory = null },
+            onSave = { name, icon, color, type ->
+                viewModel.updateCustomCategory(cat, name, icon, color, type)
+                editingCategory = null
+            }
+        )
+    }
+
+    if (showAddSourceDialog) {
+        var sourceName by remember { mutableStateOf("") }
         AlertDialog(
-            onDismissRequest = { showAddDialog = false },
-            title = { Text("New Custom Category") },
+            onDismissRequest = { showAddSourceDialog = false },
+            title = { Text("New Income Source") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text("Category Name") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = selectedType == TransactionType.EXPENSE,
-                            onClick = { selectedType = TransactionType.EXPENSE },
-                            label = { Text("Expense") }
-                        )
-                        FilterChip(
-                            selected = selectedType == TransactionType.INCOME,
-                            onClick = { selectedType = TransactionType.INCOME },
-                            label = { Text("Income") }
-                        )
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CategoryIconMapper.availableIcons.take(8).forEach { (key, _) ->
-                            FilterChip(
-                                selected = selectedIcon == key,
-                                onClick = { selectedIcon = key },
-                                label = {
-                                    Icon(
-                                        imageVector = CategoryIconMapper.iconFor(key),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            )
-                        }
-                    }
-                }
+                OutlinedTextField(
+                    value = sourceName,
+                    onValueChange = { sourceName = it },
+                    label = { Text("Source Name (e.g. Allowance, Bonus)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.addCustomCategory(name, selectedIcon, "#2563EB", selectedType)
-                    showAddDialog = false
-                }) { Text("Add") }
+                TextButton(
+                    onClick = {
+                        viewModel.addIncomeSource(sourceName)
+                        showAddSourceDialog = false
+                    },
+                    enabled = sourceName.isNotBlank()
+                ) { Text("Add") }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showAddSourceDialog = false }) { Text("Cancel") }
             }
         )
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Categories") },
+                title = { Text("Categories & Sources") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -125,46 +160,114 @@ fun CategoryManagementScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Rounded.Add, contentDescription = "Add Category")
+            FloatingActionButton(
+                onClick = {
+                    if (selectedTab == 0) showAddCategoryDialog = true
+                    else showAddSourceDialog = true
+                }
+            ) {
+                Icon(
+                    Icons.Rounded.Add,
+                    contentDescription = if (selectedTab == 0) "Add Category" else "Add Income Source"
+                )
             }
         }
     ) { padding ->
-        LazyColumn(
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            items(categories, key = { it.id }) { cat ->
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = MaterialTheme.shapes.small,
-                    border = BorderStroke(1.dp, extra.cardBorder),
-                    modifier = Modifier.fillMaxWidth()
+            TabRow(selectedTabIndex = selectedTab) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    text = { Text("Categories") }
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    text = { Text("Income Sources") }
+                )
+            }
+
+            if (selectedTab == 0) {
+                LazyColumn(
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = CategoryIconMapper.iconFor(cat.iconKey),
-                            contentDescription = cat.name,
-                            tint = CategoryIconMapper.colorFor(cat.colorHex, MaterialTheme.colorScheme.primary)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = cat.name, style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                text = "${cat.type.name.lowercase().replaceFirstChar { it.uppercase() }} • ${if (cat.isCustom) "Custom" else "Default"}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                    items(categories, key = { it.id }) { cat ->
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = MaterialTheme.shapes.small,
+                            border = BorderStroke(1.dp, extra.cardBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = CategoryIconMapper.iconFor(cat.iconKey),
+                                    contentDescription = cat.name,
+                                    tint = CategoryIconMapper.colorFor(cat.colorHex, MaterialTheme.colorScheme.primary)
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(text = cat.name, style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        text = "${cat.type.name.lowercase().replaceFirstChar { it.uppercase() }} • ${if (cat.isCustom) "Custom" else "Default"}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (cat.isCustom) {
+                                    IconButton(onClick = { editingCategory = cat }) {
+                                        Icon(Icons.Rounded.Edit, contentDescription = "Edit")
+                                    }
+                                    IconButton(onClick = { viewModel.deleteCategory(cat) }) {
+                                        Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = extra.danger)
+                                    }
+                                }
+                            }
                         }
-                        if (cat.isCustom) {
-                            IconButton(onClick = { viewModel.deleteCategory(cat) }) {
-                                Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = extra.danger)
+                    }
+                }
+            } else {
+                LazyColumn(
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(incomeSources, key = { it.id }) { source ->
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = MaterialTheme.shapes.small,
+                            border = BorderStroke(1.dp, extra.cardBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Payments,
+                                    contentDescription = source.name,
+                                    tint = extra.success
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(text = source.name, style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        text = if (source.isDefault) "Default" else "Custom",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                IconButton(onClick = { viewModel.deleteIncomeSource(source) }) {
+                                    Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = extra.danger)
+                                }
                             }
                         }
                     }
@@ -172,4 +275,96 @@ fun CategoryManagementScreen(
             }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CategoryFormDialog(
+    initialCategory: CategoryEntity?,
+    onDismiss: () -> Unit,
+    onSave: (name: String, iconKey: String, colorHex: String, type: TransactionType) -> Unit
+) {
+    var name by remember(initialCategory?.id) { mutableStateOf(initialCategory?.name ?: "") }
+    var selectedType by remember(initialCategory?.id) {
+        mutableStateOf(initialCategory?.type ?: TransactionType.EXPENSE)
+    }
+    var selectedIcon by remember(initialCategory?.id) {
+        mutableStateOf(initialCategory?.iconKey ?: "category")
+    }
+    var selectedColor by remember(initialCategory?.id) {
+        mutableStateOf(initialCategory?.colorHex ?: categoryColorOptions.first())
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initialCategory == null) "New Custom Category" else "Edit Category") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Category Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = selectedType == TransactionType.EXPENSE,
+                        onClick = { selectedType = TransactionType.EXPENSE },
+                        label = { Text("Expense") }
+                    )
+                    FilterChip(
+                        selected = selectedType == TransactionType.INCOME,
+                        onClick = { selectedType = TransactionType.INCOME },
+                        label = { Text("Income") }
+                    )
+                }
+                Text("Color", style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    categoryColorOptions.forEach { hex ->
+                        val color = CategoryIconMapper.colorFor(hex, MaterialTheme.colorScheme.primary)
+                        val isSelected = selectedColor.equals(hex, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(color)
+                                .then(
+                                    if (isSelected) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                    else Modifier
+                                )
+                                .clickable { selectedColor = hex }
+                        )
+                    }
+                }
+                Text("Icon", style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CategoryIconMapper.availableIcons.forEach { (key, _) ->
+                        FilterChip(
+                            selected = selectedIcon == key,
+                            onClick = { selectedIcon = key },
+                            label = {
+                                Icon(
+                                    imageVector = CategoryIconMapper.iconFor(key),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(name, selectedIcon, selectedColor, selectedType) },
+                enabled = name.isNotBlank()
+            ) {
+                Text(if (initialCategory == null) "Add" else "Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }

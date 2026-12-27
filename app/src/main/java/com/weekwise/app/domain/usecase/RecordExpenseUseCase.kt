@@ -30,20 +30,13 @@ class RecordExpenseUseCase @Inject constructor(
         val cycle = budgetCycleDao.getCycleById(cycleId)
             ?: return Result.failure(IllegalStateException("Budget cycle not found"))
 
-        if (dateEpochDay < cycle.startDateEpochDay || dateEpochDay > cycle.endDateEpochDay) {
-            return Result.failure(
-                IllegalArgumentException(
-                    "Date must be within the active budget cycle (${DateUtils.formatDateRange(cycle.startDateEpochDay, cycle.endDateEpochDay)})"
-                )
-            )
-        }
-
         val now = DateUtils.nowEpochMs()
         if (existingTransactionId != null && existingTransactionId > 0L) {
             val existing = transactionDao.getById(existingTransactionId)
                 ?: return Result.failure(IllegalStateException("Transaction not found"))
             transactionDao.update(
                 existing.copy(
+                    budgetCycleId = cycle.id,
                     amountMinor = amountMinor,
                     categoryId = categoryId,
                     title = title.trim().ifBlank { description.trim().ifBlank { "Expense" } },

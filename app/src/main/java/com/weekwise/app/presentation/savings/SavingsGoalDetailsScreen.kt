@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -42,7 +43,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.weekwise.app.core.util.CurrencyFormatter
+import com.weekwise.app.data.entity.SavingsTransactionEntity
 import com.weekwise.app.presentation.components.AmountInputField
+import com.weekwise.app.presentation.components.ConfirmDialog
 import com.weekwise.app.presentation.theme.LocalExtraColors
 import kotlin.math.roundToInt
 
@@ -58,9 +61,39 @@ fun SavingsGoalDetailsScreen(
     val transactions by viewModel.observeGoalTransactions(accountId).collectAsStateWithLifecycle(initialValue = emptyList())
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val extra = LocalExtraColors.current
-    var showEditDialog by remember { mutableStateOf(false) }
-
     val currentGoal = goal
+    var showEditDialog by remember { mutableStateOf(false) }
+    var showDeleteGoalDialog by remember { mutableStateOf(false) }
+    var deletingTx by remember { mutableStateOf<SavingsTransactionEntity?>(null) }
+
+    if (showDeleteGoalDialog) {
+        ConfirmDialog(
+            title = "Delete Savings Goal",
+            message = "Delete \"${currentGoal?.name ?: "this goal"}\" and all of its savings history?",
+            confirmText = "Delete",
+            isDestructive = true,
+            onConfirm = {
+                showDeleteGoalDialog = false
+                viewModel.deleteGoal(accountId, onDone = onBack)
+            },
+            onDismiss = { showDeleteGoalDialog = false }
+        )
+    }
+
+    deletingTx?.let { tx ->
+        ConfirmDialog(
+            title = "Delete Savings Entry",
+            message = "Remove this ${CurrencyFormatter.format(tx.amountMinor, uiState.currencyCode)} savings transaction?",
+            confirmText = "Delete",
+            isDestructive = true,
+            onConfirm = {
+                viewModel.deleteSavingsTransaction(tx.id)
+                deletingTx = null
+            },
+            onDismiss = { deletingTx = null }
+        )
+    }
+
     if (showEditDialog && currentGoal != null) {
         var name by remember { mutableStateOf(currentGoal.name) }
         var target by remember { mutableStateOf(CurrencyFormatter.minorToEditableString(currentGoal.targetAmountMinor)) }
@@ -109,6 +142,9 @@ fun SavingsGoalDetailsScreen(
                     if (currentGoal != null) {
                         IconButton(onClick = { showEditDialog = true }) {
                             Icon(Icons.Rounded.Edit, contentDescription = "Edit Goal")
+                        }
+                        IconButton(onClick = { showDeleteGoalDialog = true }) {
+                            Icon(Icons.Rounded.Delete, contentDescription = "Delete Goal", tint = extra.danger)
                         }
                     }
                 }
@@ -181,7 +217,11 @@ fun SavingsGoalDetailsScreen(
                 }
 
                 items(transactions, key = { it.id }) { tx ->
-                    SavingsTransactionRow(tx = tx, currencyCode = uiState.currencyCode)
+                    SavingsTransactionRow(
+                        tx = tx,
+                        currencyCode = uiState.currencyCode,
+                        onDelete = { deletingTx = tx }
+                    )
                 }
             }
         }

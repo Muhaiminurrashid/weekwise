@@ -17,7 +17,10 @@ sealed class Screen(val route: String) {
             if (transactionId != null) "add_expense?transactionId=$transactionId" else "add_expense"
     }
 
-    data object AddIncome : Screen("add_income")
+    data object AddIncome : Screen("add_income?transactionId={transactionId}") {
+        fun createRoute(transactionId: Long? = null): String =
+            if (transactionId != null) "add_income?transactionId=$transactionId" else "add_income"
+    }
 
     data object TransactionDetails : Screen("transaction_details/{transactionId}") {
         fun createRoute(transactionId: Long): String = "transaction_details/$transactionId"

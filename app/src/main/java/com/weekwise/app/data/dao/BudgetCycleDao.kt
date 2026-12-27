@@ -35,6 +35,12 @@ interface BudgetCycleDao {
     @Query("UPDATE budget_cycles SET status = :newStatus WHERE id = :cycleId")
     suspend fun updateStatus(cycleId: Long, newStatus: CycleStatus)
 
+    @Query("UPDATE budget_cycles SET status = 'COMPLETED' WHERE status = 'ACTIVE' AND id != :exceptCycleId")
+    suspend fun completeOtherActiveCycles(exceptCycleId: Long)
+
+    @Query("DELETE FROM budget_cycles WHERE id = :cycleId")
+    suspend fun deleteById(cycleId: Long)
+
     @Query("DELETE FROM budget_cycles")
     suspend fun deleteAll()
 }

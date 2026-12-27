@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -28,6 +29,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -323,7 +325,8 @@ private fun SavingsGoalCard(
 @Composable
 fun SavingsTransactionRow(
     tx: SavingsTransactionEntity,
-    currencyCode: String
+    currencyCode: String,
+    onDelete: (() -> Unit)? = null
 ) {
     val extra = LocalExtraColors.current
     val isWithdrawal = tx.type == SavingsTransactionType.WITHDRAWAL
@@ -359,6 +362,16 @@ fun SavingsTransactionRow(
                 fontWeight = FontWeight.Bold,
                 color = if (isWithdrawal) extra.danger else extra.success
             )
+            if (onDelete != null) {
+                IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.Delete,
+                        contentDescription = "Delete transaction",
+                        tint = extra.danger,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
         }
     }
 }

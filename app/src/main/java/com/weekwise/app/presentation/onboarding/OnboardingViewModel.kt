@@ -25,6 +25,7 @@ data class OnboardingUiState(
     val weeklyIncomeText: String = "1500",
     val savingsTargetText: String = "400",
     val cycleStartDay: DayOfWeek = DayOfWeek.SATURDAY,
+    val startDateEpochDay: Long = DateUtils.computeCycleStartEpochDay(DayOfWeek.SATURDAY),
     val durationDays: Int = 7,
     val isSaving: Boolean = false,
     val errorMessage: String? = null
@@ -59,8 +60,15 @@ class OnboardingViewModel @Inject constructor(
     fun updateCurrency(code: String) = _uiState.update { it.copy(currencyCode = code, errorMessage = null) }
     fun updateWeeklyIncome(text: String) = _uiState.update { it.copy(weeklyIncomeText = text, errorMessage = null) }
     fun updateSavingsTarget(text: String) = _uiState.update { it.copy(savingsTargetText = text, errorMessage = null) }
-    fun updateCycleStartDay(day: DayOfWeek) = _uiState.update { it.copy(cycleStartDay = day, errorMessage = null) }
-    fun updateDurationDays(days: Int) = _uiState.update { it.copy(durationDays = days.coerceIn(1, 31)) }
+    fun updateCycleStartDay(day: DayOfWeek) = _uiState.update {
+        it.copy(
+            cycleStartDay = day,
+            startDateEpochDay = DateUtils.computeCycleStartEpochDay(day),
+            errorMessage = null
+        )
+    }
+    fun updateStartDate(epochDay: Long) = _uiState.update { it.copy(startDateEpochDay = epochDay, errorMessage = null) }
+    fun updateDurationDays(days: Int) = _uiState.update { it.copy(durationDays = days.coerceIn(1, 365)) }
 
     fun completeSetup(onSuccess: () -> Unit) {
         val state = _uiState.value
@@ -86,9 +94,8 @@ class OnboardingViewModel @Inject constructor(
                     cycleStartDay = state.cycleStartDay,
                     durationDays = state.durationDays
                 )
-                val startEpochDay = DateUtils.computeCycleStartEpochDay(state.cycleStartDay)
                 budgetRepository.createInitialCycle(
-                    startDateEpochDay = startEpochDay,
+                    startDateEpochDay = state.startDateEpochDay,
                     durationDays = state.durationDays,
                     totalIncomeMinor = incomeMinor,
                     savingsAllocationMinor = savingsMinor

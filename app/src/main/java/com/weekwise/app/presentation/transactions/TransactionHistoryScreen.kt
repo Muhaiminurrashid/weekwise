@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -141,6 +142,10 @@ fun TransactionHistoryScreen(
                 }
             }
 
+            val hasActiveFilters = state.filter.searchQuery.isNotBlank() ||
+                state.filter.typeFilter != null ||
+                state.filter.categoryIdFilter != null
+
             if (state.groupedByDate.isEmpty()) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -149,7 +154,18 @@ fun TransactionHistoryScreen(
                     EmptyStateView(
                         icon = Icons.Rounded.ReceiptLong,
                         title = "No matching transactions",
-                        subtitle = "Adjust your search or filters, or tap + to add an expense."
+                        subtitle = if (hasActiveFilters) {
+                            "Adjust your search or filters to see transactions."
+                        } else {
+                            "Tap + to record your first expense."
+                        },
+                        action = if (hasActiveFilters) {
+                            {
+                                TextButton(onClick = viewModel::clearFilters) {
+                                    Text("Clear Filters")
+                                }
+                            }
+                        } else null
                     )
                 }
             } else {
@@ -172,7 +188,7 @@ fun TransactionHistoryScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = "${dayTransactions.size} item(s)",
+                                    text = "${dayTransactions.size} ${if (dayTransactions.size == 1) "item" else "items"}",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

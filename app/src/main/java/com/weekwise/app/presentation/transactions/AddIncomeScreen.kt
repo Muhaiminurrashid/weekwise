@@ -16,8 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -27,9 +25,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,15 +38,16 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
+import com.weekwise.app.data.entity.CycleStatus
 import com.weekwise.app.data.entity.IncomeAllocation
 import com.weekwise.app.presentation.components.AmountInputField
+import com.weekwise.app.presentation.components.WeekWiseDatePickerDialog
 import com.weekwise.app.presentation.theme.LocalExtraColors
-import java.time.Instant
-import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AddIncomeScreen(
+    transactionId: Long? = null,
     onBack: () -> Unit,
     onSaved: () -> Unit,
     viewModel: TransactionsViewModel = hiltViewModel()
@@ -59,9 +56,14 @@ fun AddIncomeScreen(
     val sources by viewModel.incomeSources.collectAsStateWithLifecycle()
     val categories by viewModel.incomeCategories.collectAsStateWithLifecycle()
     val savingsAccounts by viewModel.savingsAccounts.collectAsStateWithLifecycle()
+    val cycles by viewModel.cycles.collectAsStateWithLifecycle()
     val currencyCode by viewModel.currencyCode.collectAsStateWithLifecycle()
     val extra = LocalExtraColors.current
     var showDatePicker by remember { mutableStateOf(false) }
+
+    LaunchedEffect(transactionId) {
+        viewModel.loadIncomeForEdit(transactionId)
+    }
 
     LaunchedEffect(categories, form.selectedCategoryId) {
         if (form.selectedCategoryId == null && categories.isNotEmpty()) {
@@ -69,27 +71,25 @@ fun AddIncomeScreen(
         }
     }
 
+    LaunchedEffect(cycles, form.selectedCycleId) {
+        if (form.selectedCycleId == null && cycles.isNotEmpty()) {
+            val defaultCycle = cycles.firstOrNull { it.status == CycleStatus.ACTIVE } ?: cycles.first()
+            viewModel.updateIncomeCycle(defaultCycle.id)
+        }
+    }
+
     if (showDatePicker) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = form.dateEpochDay * 86_400_000L)
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let { millis ->
-                        val epochDay = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
-                        viewModel.updateIncomeDate(epochDay)
-                    }
-                    showDatePicker = false
-                }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } }
-        ) { DatePicker(state = pickerState) }
+        WeekWiseDatePickerDialog(
+            initialEpochDay = form.dateEpochDay,
+            onDateSelected = viewModel::updateIncomeDate,
+            onDismiss = { showDatePicker = false }
+        )
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Add Income") },
+                title = { Text(if (transactionId != null) "Edit Income" else "Add Income") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -186,6 +186,27 @@ fun AddIncomeScreen(
                 }
             }
 
+            if (cycles.size > 1) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Budget Cycle", style = MaterialTheme.typography.titleSmall)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        cycles.forEach { cycle ->
+                            val label = DateUtils.formatDateRange(cycle.startDateEpochDay, cycle.endDateEpochDay)
+                            FilterChip(
+                                selected = form.selectedCycleId == cycle.id,
+                                onClick = { viewModel.updateIncomeCycle(cycle.id) },
+                                label = {
+                                    Text(if (cycle.status == CycleStatus.ACTIVE) "$label (Active)" else label)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
             OutlinedTextField(
                 value = form.description,
                 onValueChange = viewModel::updateIncomeDescription,
@@ -210,7 +231,10 @@ fun AddIncomeScreen(
                     .fillMaxWidth()
                     .height(52.dp)
             ) {
-                Text("Record Income", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = if (transactionId != null) "Update Income" else "Record Income",
+                    style = MaterialTheme.typography.titleMedium
+                )
             }
         }
     }

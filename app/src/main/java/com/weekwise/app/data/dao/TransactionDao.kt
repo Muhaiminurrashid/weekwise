@@ -51,6 +51,9 @@ interface TransactionDao {
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query("DELETE FROM transactions WHERE budgetCycleId = :cycleId")
+    suspend fun deleteByCycleId(cycleId: Long)
+
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()
 }
