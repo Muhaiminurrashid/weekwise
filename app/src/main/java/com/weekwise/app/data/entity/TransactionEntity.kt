@@ -34,7 +34,10 @@ enum class IncomeAllocation {
     indices = [
         Index(value = ["budgetCycleId"]),
         Index(value = ["categoryId"]),
-        Index(value = ["transactionDateEpochDay"])
+        Index(value = ["transactionDateEpochDay"]),
+        Index(value = ["targetSavingsAccountId"]),
+        Index(value = ["budgetCycleId", "transactionDateEpochDay", "createdAtEpochMs"]),
+        Index(value = ["budgetCycleId", "type"])
     ]
 )
 data class TransactionEntity(

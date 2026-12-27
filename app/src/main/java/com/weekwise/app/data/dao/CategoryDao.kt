@@ -27,6 +27,12 @@ interface CategoryDao {
     @Query("SELECT * FROM categories WHERE name = :name AND type = :type LIMIT 1")
     suspend fun getByNameAndType(name: String, type: TransactionType): CategoryEntity?
 
+    @Query("SELECT EXISTS(SELECT 1 FROM categories WHERE type = :type AND LOWER(name) = LOWER(:name))")
+    suspend fun existsByNameAndTypeIgnoreCase(name: String, type: TransactionType): Boolean
+
+    @Query("SELECT EXISTS(SELECT 1 FROM categories WHERE id != :excludeId AND type = :type AND LOWER(name) = LOWER(:name))")
+    suspend fun existsByNameAndTypeIgnoreCaseExcluding(excludeId: Long, name: String, type: TransactionType): Boolean
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(category: CategoryEntity): Long
 

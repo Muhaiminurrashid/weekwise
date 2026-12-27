@@ -31,10 +31,7 @@ class CategoryRepository @Inject constructor(
         if (trimmed.isBlank()) {
             return Result.failure(IllegalArgumentException("Category name cannot be empty."))
         }
-        val duplicate = categoryDao.getAll().any {
-            it.type == type && it.name.equals(trimmed, ignoreCase = true)
-        }
-        if (duplicate) {
+        if (categoryDao.existsByNameAndTypeIgnoreCase(trimmed, type)) {
             return Result.failure(IllegalStateException("A ${type.name.lowercase()} category named \"$trimmed\" already exists."))
         }
         val id = categoryDao.insert(
@@ -62,10 +59,7 @@ class CategoryRepository @Inject constructor(
         if (existing.type != category.type && categoryDao.countTransactionsForCategory(category.id) > 0) {
             return Result.failure(IllegalStateException("Cannot change category type while transactions are using it."))
         }
-        val duplicate = categoryDao.getAll().any {
-            it.id != category.id && it.type == category.type && it.name.equals(trimmed, ignoreCase = true)
-        }
-        if (duplicate) {
+        if (categoryDao.existsByNameAndTypeIgnoreCaseExcluding(category.id, trimmed, category.type)) {
             return Result.failure(IllegalStateException("A ${category.type.name.lowercase()} category named \"$trimmed\" already exists."))
         }
         categoryDao.update(category.copy(name = trimmed))

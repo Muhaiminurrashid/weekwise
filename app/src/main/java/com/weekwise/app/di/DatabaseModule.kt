@@ -36,7 +36,7 @@ object DatabaseModule {
             WeekWiseDatabase::class.java,
             "weekwise.db"
         )
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     super.onCreate(db)
@@ -197,6 +197,38 @@ object DatabaseModule {
                     )
                 }
             }
+        }
+    }
+
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_budget_cycles_status_startDateEpochDay ON budget_cycles(status, startDateEpochDay)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_budget_cycles_startDateEpochDay ON budget_cycles(startDateEpochDay)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_transactions_targetSavingsAccountId ON transactions(targetSavingsAccountId)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_transactions_budgetCycleId_transactionDateEpochDay_createdAtEpochMs ON transactions(budgetCycleId, transactionDateEpochDay, createdAtEpochMs)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_transactions_budgetCycleId_type ON transactions(budgetCycleId, type)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_savings_transactions_savingsAccountId_dateEpochDay_createdAtEpochMs ON savings_transactions(savingsAccountId, dateEpochDay, createdAtEpochMs)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_savings_transactions_budgetCycleId_type ON savings_transactions(budgetCycleId, type)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_categories_type ON categories(type)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_categories_isCustom ON categories(isCustom)"
+            )
         }
     }
 }

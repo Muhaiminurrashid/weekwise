@@ -959,7 +959,10 @@ class WeekWiseDatabaseTest {
         v1Helper.writableDatabase.close()
 
         val migratedDb = Room.databaseBuilder(context, WeekWiseDatabase::class.java, dbName)
-            .addMigrations(com.weekwise.app.di.DatabaseModule.MIGRATION_1_2)
+            .addMigrations(
+                com.weekwise.app.di.DatabaseModule.MIGRATION_1_2,
+                com.weekwise.app.di.DatabaseModule.MIGRATION_2_3
+            )
             .allowMainThreadQueries()
             .build()
 
@@ -1263,5 +1266,40 @@ class WeekWiseDatabaseTest {
 
         assertThat(recordExpenseUseCase.deleteExpense(incomeId).isFailure).isTrue()
         assertThat(db.transactionDao().getById(incomeId)).isNotNull()
+    }
+
+    @Test
+    fun `MIGRATION_2_3 adds indices and validates schema cleanly`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val dbName = "test_migration_2_3.db"
+        context.deleteDatabase(dbName)
+
+        val v2Helper = object : android.database.sqlite.SQLiteOpenHelper(context, dbName, null, 2) {
+            override fun onCreate(sqLiteDb: android.database.sqlite.SQLiteDatabase) {
+                sqLiteDb.execSQL("CREATE TABLE IF NOT EXISTS budget_cycles (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, startDateEpochDay INTEGER NOT NULL, endDateEpochDay INTEGER NOT NULL, totalIncomeMinor INTEGER NOT NULL, savingsAllocationMinor INTEGER NOT NULL, initialSpendingBudgetMinor INTEGER NOT NULL, carryForwardMinor INTEGER NOT NULL, extraBudgetAllocationMinor INTEGER NOT NULL, status TEXT NOT NULL, createdAtEpochMs INTEGER NOT NULL)")
+                sqLiteDb.execSQL("CREATE TABLE IF NOT EXISTS categories (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, iconKey TEXT NOT NULL, colorHex TEXT NOT NULL, type TEXT NOT NULL, isCustom INTEGER NOT NULL)")
+                sqLiteDb.execSQL("CREATE TABLE IF NOT EXISTS savings_accounts (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, targetAmountMinor INTEGER NOT NULL, iconKey TEXT NOT NULL, createdAtEpochMs INTEGER NOT NULL)")
+                sqLiteDb.execSQL("CREATE TABLE IF NOT EXISTS income_sources (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, iconKey TEXT NOT NULL, isDefault INTEGER NOT NULL)")
+                sqLiteDb.execSQL("CREATE TABLE IF NOT EXISTS transactions (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, budgetCycleId INTEGER NOT NULL, amountMinor INTEGER NOT NULL, type TEXT NOT NULL, categoryId INTEGER NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, transactionDateEpochDay INTEGER NOT NULL, paymentMethod TEXT NOT NULL, notes TEXT NOT NULL, incomeAllocation TEXT, incomeSavingsMinor INTEGER NOT NULL DEFAULT 0, targetSavingsAccountId INTEGER DEFAULT NULL, createdAtEpochMs INTEGER NOT NULL, updatedAtEpochMs INTEGER NOT NULL, FOREIGN KEY(budgetCycleId) REFERENCES budget_cycles(id) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(categoryId) REFERENCES categories(id) ON UPDATE NO ACTION ON DELETE RESTRICT)")
+                sqLiteDb.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_budgetCycleId ON transactions(budgetCycleId)")
+                sqLiteDb.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_categoryId ON transactions(categoryId)")
+                sqLiteDb.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_transactionDateEpochDay ON transactions(transactionDateEpochDay)")
+                sqLiteDb.execSQL("CREATE TABLE IF NOT EXISTS savings_transactions (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, savingsAccountId INTEGER NOT NULL, amountMinor INTEGER NOT NULL, type TEXT NOT NULL, dateEpochDay INTEGER NOT NULL, description TEXT NOT NULL, budgetCycleId INTEGER, sourceTransactionId INTEGER DEFAULT NULL, createdAtEpochMs INTEGER NOT NULL, FOREIGN KEY(savingsAccountId) REFERENCES savings_accounts(id) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(budgetCycleId) REFERENCES budget_cycles(id) ON UPDATE NO ACTION ON DELETE SET NULL)")
+                sqLiteDb.execSQL("CREATE INDEX IF NOT EXISTS index_savings_transactions_savingsAccountId ON savings_transactions(savingsAccountId)")
+                sqLiteDb.execSQL("CREATE INDEX IF NOT EXISTS index_savings_transactions_budgetCycleId ON savings_transactions(budgetCycleId)")
+                sqLiteDb.execSQL("CREATE INDEX IF NOT EXISTS index_savings_transactions_dateEpochDay ON savings_transactions(dateEpochDay)")
+                sqLiteDb.execSQL("CREATE INDEX IF NOT EXISTS index_savings_transactions_sourceTransactionId ON savings_transactions(sourceTransactionId)")
+            }
+            override fun onUpgrade(db: android.database.sqlite.SQLiteDatabase, oldV: Int, newV: Int) {}
+        }
+        v2Helper.writableDatabase.close()
+
+        val migratedDb = Room.databaseBuilder(context, WeekWiseDatabase::class.java, dbName)
+            .addMigrations(com.weekwise.app.di.DatabaseModule.MIGRATION_2_3)
+            .allowMainThreadQueries()
+            .build()
+        assertThat(migratedDb.budgetCycleDao().getAllCycles()).isEmpty()
+        migratedDb.close()
+        context.deleteDatabase(dbName)
     }
 }
