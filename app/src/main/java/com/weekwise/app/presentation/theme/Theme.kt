@@ -11,7 +11,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
@@ -30,7 +29,9 @@ data class WeekWiseExtraColors(
     val danger: Color,
     val onDanger: Color,
     val dangerContainer: Color,
-    val cardBorder: Color
+    val cardBorder: Color,
+    val heroStart: Color,
+    val heroEnd: Color
 )
 
 val LocalExtraColors = staticCompositionLocalOf {
@@ -44,7 +45,9 @@ val LocalExtraColors = staticCompositionLocalOf {
         danger = SemanticDanger,
         onDanger = Color.White,
         dangerContainer = SemanticDangerContainerLight,
-        cardBorder = LightOutline
+        cardBorder = LightOutline,
+        heroStart = HeroGradientStartLight,
+        heroEnd = HeroGradientEndLight
     )
 }
 
@@ -106,7 +109,9 @@ private val LightExtraColors = WeekWiseExtraColors(
     danger = SemanticDanger,
     onDanger = Color.White,
     dangerContainer = SemanticDangerContainerLight,
-    cardBorder = LightOutline
+    cardBorder = LightOutline,
+    heroStart = HeroGradientStartLight,
+    heroEnd = HeroGradientEndLight
 )
 
 private val DarkExtraColors = WeekWiseExtraColors(
@@ -119,7 +124,9 @@ private val DarkExtraColors = WeekWiseExtraColors(
     danger = SemanticDangerDark,
     onDanger = Color(0xFF450A0A),
     dangerContainer = SemanticDangerContainerDark,
-    cardBorder = DarkOutline
+    cardBorder = DarkOutline,
+    heroStart = HeroGradientStartDark,
+    heroEnd = HeroGradientEndDark
 )
 
 @Composable
@@ -141,8 +148,9 @@ fun WeekWiseTheme(
         SideEffect {
             val window = (view.context as? Activity)?.window
             if (window != null) {
-                window.statusBarColor = colorScheme.background.toArgb()
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !isDark
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !isDark
+                controller.isAppearanceLightNavigationBars = !isDark
             }
         }
     }

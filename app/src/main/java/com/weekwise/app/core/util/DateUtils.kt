@@ -21,9 +21,6 @@ object DateUtils {
     fun formatShortDate(epochDay: Long): String =
         LocalDate.ofEpochDay(epochDay).format(shortDateFormatter)
 
-    fun formatDayMonth(epochDay: Long): String =
-        LocalDate.ofEpochDay(epochDay).format(dayMonthFormatter)
-
     fun formatShortDayName(epochDay: Long): String =
         LocalDate.ofEpochDay(epochDay).format(shortDayFormatter)
 

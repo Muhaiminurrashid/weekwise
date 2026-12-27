@@ -22,8 +22,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -120,22 +120,31 @@ private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, v
 fun BalanceHeroCard(
     metrics: CycleMetrics,
     currencyCode: String,
+    onEditSavings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val extra = LocalExtraColors.current
     val gradient = Brush.linearGradient(
         colors = listOf(
-            MaterialTheme.colorScheme.primary,
-            MaterialTheme.colorScheme.secondary
+            extra.heroStart,
+            extra.heroEnd
         )
+    )
+    val rawFraction = (metrics.spentPercentage / 100.0).toFloat().coerceIn(0f, 1f)
+    val animatedProgress by animateFloatAsState(
+        targetValue = rawFraction,
+        animationSpec = tween(durationMillis = 500),
+        label = "heroProgress"
     )
 
     Card(
         shape = MaterialTheme.shapes.large,
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier.fillMaxWidth()
     ) {
         Box(
             modifier = Modifier
+                .fillMaxWidth()
                 .background(gradient)
                 .padding(20.dp)
         ) {
@@ -143,13 +152,13 @@ fun BalanceHeroCard(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.Top
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Remaining Spending Budget",
+                            text = "Remaining Budget",
                             style = MaterialTheme.typography.labelLarge,
-                            color = Color.White.copy(alpha = 0.85f)
+                            color = Color.White.copy(alpha = 0.78f)
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -159,11 +168,36 @@ fun BalanceHeroCard(
                             ),
                             style = MaterialTheme.typography.displaySmall,
                             color = Color.White,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = if (metrics.isCycleEnded) {
+                                "Cycle ended"
+                            } else {
+                                "${CurrencyFormatter.format(metrics.recommendedDailyBudgetMinor, currencyCode)}/day • Left today: ${
+                                    CurrencyFormatter.format(metrics.todaySuggestedSpendingMinor, currencyCode)
+                                } • ${metrics.remainingDays}d left"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.78f)
                         )
                     }
+                    Spacer(modifier = Modifier.width(12.dp))
                     HealthBadge(health = metrics.budgetHealth)
                 }
+
+                LinearProgressIndicator(
+                    progress = { animatedProgress },
+                    color = Color.White,
+                    trackColor = Color.White.copy(alpha = 0.22f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(50))
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -173,10 +207,36 @@ fun BalanceHeroCard(
                         label = "Income",
                         value = CurrencyFormatter.format(metrics.totalIncomeMinor, currencyCode)
                     )
-                    BalanceMetricItem(
-                        label = "Savings",
-                        value = CurrencyFormatter.format(metrics.plannedSavingsMinor, currencyCode)
-                    )
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onEditSavings)
+                            .padding(horizontal = 4.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = "Savings",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.78f)
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = "Edit savings",
+                                tint = Color.White.copy(alpha = 0.78f),
+                                modifier = Modifier.size(11.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = CurrencyFormatter.format(metrics.plannedSavingsMinor, currencyCode),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                     BalanceMetricItem(
                         label = "Spent",
                         value = CurrencyFormatter.format(metrics.totalExpensesMinor, currencyCode)
@@ -206,173 +266,6 @@ private fun BalanceMetricItem(label: String, value: String) {
 }
 
 @Composable
-fun BudgetProgressCard(
-    metrics: CycleMetrics,
-    currencyCode: String,
-    modifier: Modifier = Modifier
-) {
-    val extra = LocalExtraColors.current
-    val progressColor = when (metrics.budgetHealth) {
-        BudgetHealth.HEALTHY -> extra.success
-        BudgetHealth.WARNING -> extra.warning
-        BudgetHealth.OVERSPENDING -> extra.danger
-    }
-    val rawFraction = (metrics.spentPercentage / 100.0).toFloat().coerceIn(0f, 1f)
-    val animatedProgress by animateFloatAsState(
-        targetValue = rawFraction,
-        animationSpec = tween(durationMillis = 500),
-        label = "budgetProgress"
-    )
-
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, extra.cardBorder),
-        shape = MaterialTheme.shapes.medium,
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Weekly Budget Progress",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    text = "${metrics.spentPercentage.roundToInt()}% used",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = progressColor
-                )
-            }
-
-            LinearProgressIndicator(
-                progress = { animatedProgress },
-                color = progressColor,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp)
-                    .clip(RoundedCornerShape(50))
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "${CurrencyFormatter.format(metrics.totalExpensesMinor, currencyCode)} spent of ${
-                        CurrencyFormatter.format(metrics.totalAvailableSpendingBudgetMinor, currencyCode)
-                    }",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "${metrics.remainingPercentage.roundToInt()}% left",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun SmartDailyBudgetCard(
-    metrics: CycleMetrics,
-    currencyCode: String,
-    modifier: Modifier = Modifier
-) {
-    val extra = LocalExtraColors.current
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-        shape = MaterialTheme.shapes.medium,
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = "Your recommended daily budget",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Text(
-                    text = CurrencyFormatter.format(
-                        metrics.recommendedDailyBudgetMinor,
-                        currencyCode
-                    ),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, extra.cardBorder)
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.End,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = "Left for today",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = CurrencyFormatter.format(
-                                metrics.todaySuggestedSpendingMinor,
-                                currencyCode
-                            ),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (metrics.todaySuggestedSpendingMinor > 0L) extra.success else extra.danger
-                        )
-                    }
-                }
-            }
-
-            Text(
-                text = if (metrics.isCycleEnded) {
-                    "This budget cycle has ended. Start a new cycle to continue tracking."
-                } else {
-                    "Based on your remaining balance and ${metrics.remainingDays} remaining day(s)."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
 fun WeeklySpendingBarChart(
     dailySpending: List<DailySpendingPoint>,
     currencyCode: String,
@@ -384,18 +277,30 @@ fun WeeklySpendingBarChart(
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, extra.cardBorder),
+        border = BorderStroke(0.5.dp, extra.cardBorder),
         shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(
-                text = "Weekly Spending Overview",
-                style = MaterialTheme.typography.titleMedium
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Weekly Spending Overview",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                val weekTotal = dailySpending.sumOf { it.amountMinor }
+                Text(
+                    text = CurrencyFormatter.format(weekTotal, currencyCode),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             Row(
                 modifier = Modifier
@@ -473,8 +378,8 @@ fun TransactionRow(
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.small,
-        border = BorderStroke(1.dp, extra.cardBorder),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(0.5.dp, extra.cardBorder),
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)

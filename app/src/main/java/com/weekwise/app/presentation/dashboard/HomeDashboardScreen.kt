@@ -19,13 +19,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -41,7 +40,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -51,13 +54,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
+import com.weekwise.app.presentation.components.AmountInputField
 import com.weekwise.app.presentation.components.BalanceHeroCard
-import com.weekwise.app.presentation.components.BudgetProgressCard
 import com.weekwise.app.presentation.components.EmptyStateView
-import com.weekwise.app.presentation.components.SmartDailyBudgetCard
 import com.weekwise.app.presentation.components.TransactionRow
-import com.weekwise.app.presentation.components.WeeklySpendingBarChart
 import com.weekwise.app.presentation.theme.LocalExtraColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,8 +67,6 @@ import com.weekwise.app.presentation.theme.LocalExtraColors
 fun HomeDashboardScreen(
     onAddExpense: () -> Unit,
     onAddIncome: () -> Unit,
-    onAddSavings: () -> Unit,
-    onViewReport: (Long?) -> Unit,
     onViewAllTransactions: () -> Unit,
     onTransactionClick: (Long) -> Unit,
     onManageCycles: () -> Unit,
@@ -77,7 +77,30 @@ fun HomeDashboardScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val extra = LocalExtraColors.current
 
+    val activeMetrics = state.metrics
+    LaunchedEffect(activeMetrics == null) {
+        if (activeMetrics == null && state.editSavingsDialog.isOpen) {
+            viewModel.dismissEditSavingsDialog()
+        }
+    }
+
+    if (state.editSavingsDialog.isOpen && activeMetrics != null) {
+        EditCycleSavingsDialog(
+            currentSavingsMinor = activeMetrics.plannedSavingsMinor,
+            totalIncomeMinor = activeMetrics.totalIncomeMinor,
+            currencyCode = state.preferences.currencyCode,
+            isSaving = state.editSavingsDialog.isSaving,
+            serverError = state.editSavingsDialog.errorMessage,
+            onClearServerError = viewModel::clearEditSavingsError,
+            onDismiss = viewModel::dismissEditSavingsDialog,
+            onSave = { amountText ->
+                viewModel.updateCycleSavings(activeMetrics.cycle.id, amountText)
+            }
+        )
+    }
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -205,40 +228,25 @@ fun HomeDashboardScreen(
                         }
                     }
 
-                    // 1. Current Balance Card
+                    // 1. Current Balance & Daily Budget Card
                     item {
-                        BalanceHeroCard(metrics = metrics, currencyCode = currency)
+                        BalanceHeroCard(
+                            metrics = metrics,
+                            currencyCode = currency,
+                            onEditSavings = viewModel::openEditSavingsDialog
+                        )
                     }
 
-                    // 2. Smart Daily Budget
-                    item {
-                        SmartDailyBudgetCard(metrics = metrics, currencyCode = currency)
-                    }
-
-                    // 3. Budget Progress
-                    item {
-                        BudgetProgressCard(metrics = metrics, currencyCode = currency)
-                    }
-
-                    // 4. Quick Actions
+                    // 2. Quick Actions
                     item {
                         QuickActionsRow(
                             onAddExpense = onAddExpense,
                             onAddIncome = onAddIncome,
-                            onAddSavings = onAddSavings,
-                            onViewReport = { onViewReport(metrics.cycle.id) }
+                            onEditSavings = viewModel::openEditSavingsDialog
                         )
                     }
 
-                    // 5. Weekly Spending Overview Chart
-                    item {
-                        WeeklySpendingBarChart(
-                            dailySpending = state.dailySpending,
-                            currencyCode = currency
-                        )
-                    }
-
-                    // 6. Recent Transactions
+                    // 3. Recent Transactions
                     item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -261,7 +269,7 @@ fun HomeDashboardScreen(
                                 colors = CardDefaults.cardColors(
                                     containerColor = MaterialTheme.colorScheme.surface
                                 ),
-                                border = BorderStroke(1.dp, extra.cardBorder),
+                                border = BorderStroke(0.5.dp, extra.cardBorder),
                                 shape = MaterialTheme.shapes.medium
                             ) {
                                 EmptyStateView(
@@ -293,8 +301,7 @@ fun HomeDashboardScreen(
 private fun QuickActionsRow(
     onAddExpense: () -> Unit,
     onAddIncome: () -> Unit,
-    onAddSavings: () -> Unit,
-    onViewReport: () -> Unit
+    onEditSavings: () -> Unit
 ) {
     val extra = LocalExtraColors.current
     Row(
@@ -317,19 +324,85 @@ private fun QuickActionsRow(
         )
         QuickActionButton(
             icon = Icons.Rounded.Savings,
-            label = "Savings",
+            label = "Edit Savings",
             tint = MaterialTheme.colorScheme.secondary,
-            onClick = onAddSavings,
-            modifier = Modifier.weight(1f)
-        )
-        QuickActionButton(
-            icon = Icons.Rounded.Assessment,
-            label = "Report",
-            tint = MaterialTheme.colorScheme.primary,
-            onClick = onViewReport,
+            onClick = onEditSavings,
             modifier = Modifier.weight(1f)
         )
     }
+}
+
+@Composable
+private fun EditCycleSavingsDialog(
+    currentSavingsMinor: Long,
+    totalIncomeMinor: Long,
+    currencyCode: String,
+    isSaving: Boolean,
+    serverError: String?,
+    onClearServerError: () -> Unit,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var savingsText by remember(currentSavingsMinor) {
+        mutableStateOf(
+            if (currentSavingsMinor == 0L) "0"
+            else CurrencyFormatter.minorToEditableString(currentSavingsMinor)
+        )
+    }
+    val parsed = CurrencyFormatter.parseToMinorUnits(savingsText)
+    val validationError = when {
+        savingsText.isBlank() -> "Enter an amount"
+        parsed == null -> "Enter a valid amount"
+        parsed > totalIncomeMinor ->
+            "Enter an amount up to ${CurrencyFormatter.format(totalIncomeMinor, currencyCode)}"
+        else -> null
+    }
+    val isValid = parsed != null && parsed <= totalIncomeMinor
+    val isUnchanged = parsed == currentSavingsMinor
+    val displayedError = serverError ?: validationError
+    val newSpendingBudget = if (isValid && parsed != null) {
+        (totalIncomeMinor - parsed).coerceAtLeast(0L)
+    } else null
+
+    AlertDialog(
+        onDismissRequest = { if (!isSaving) onDismiss() },
+        title = { Text("Change Weekly Savings") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                AmountInputField(
+                    value = savingsText,
+                    onValueChange = {
+                        savingsText = it
+                        if (serverError != null) onClearServerError()
+                    },
+                    label = "Savings Allocation",
+                    currencySymbol = CurrencyFormatter.symbolFor(currencyCode),
+                    isError = displayedError != null,
+                    supportingText = displayedError
+                )
+                if (newSpendingBudget != null) {
+                    Text(
+                        text = "Remaining spending budget: ${CurrencyFormatter.format(newSpendingBudget, currencyCode)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(savingsText) },
+                enabled = isValid && !isUnchanged && !isSaving
+            ) {
+                Text("Save", fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isSaving) {
+                Text("Cancel")
+            }
+        }
+    )
 }
 
 @Composable
@@ -344,13 +417,15 @@ private fun QuickActionButton(
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, extra.cardBorder),
+        border = BorderStroke(0.5.dp, extra.cardBorder),
         modifier = modifier.clickable(onClick = onClick)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 14.dp, horizontal = 4.dp)
         ) {
             Surface(
                 color = tint.copy(alpha = 0.14f),

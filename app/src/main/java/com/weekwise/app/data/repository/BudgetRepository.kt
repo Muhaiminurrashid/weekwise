@@ -24,8 +24,6 @@ class BudgetRepository @Inject constructor(
 
     fun observeAllCycles(): Flow<List<BudgetCycleEntity>> = budgetCycleDao.observeAllCycles()
 
-    fun observeCycleById(id: Long): Flow<BudgetCycleEntity?> = budgetCycleDao.observeCycleById(id)
-
     suspend fun getActiveCycle(): BudgetCycleEntity? = budgetCycleDao.getActiveCycle()
 
     suspend fun getAllCycles(): List<BudgetCycleEntity> = budgetCycleDao.getAllCycles()
@@ -75,5 +73,99 @@ class BudgetRepository @Inject constructor(
         cycleId
     }
 
-    suspend fun updateCycle(cycle: BudgetCycleEntity) = budgetCycleDao.update(cycle)
+    suspend fun updateCycleSavingsAllocation(
+        cycleId: Long,
+        newSavingsAllocationMinor: Long
+    ): Result<Unit> = database.withTransaction {
+        // Validate all failure conditions before any writes so nothing needs rollback.
+        if (newSavingsAllocationMinor < 0L) {
+            return@withTransaction Result.failure(
+                IllegalArgumentException("Savings amount cannot be negative")
+            )
+        }
+        val cycle = budgetCycleDao.getCycleById(cycleId)
+            ?: return@withTransaction Result.failure(
+                IllegalStateException("Active budget cycle not found")
+            )
+        if (cycle.status != CycleStatus.ACTIVE) {
+            return@withTransaction Result.failure(
+                IllegalStateException("Only the active budget cycle can be edited")
+            )
+        }
+        if (newSavingsAllocationMinor > cycle.totalIncomeMinor) {
+            return@withTransaction Result.failure(
+                IllegalArgumentException("Savings cannot exceed total cycle income")
+            )
+        }
+
+        val delta = newSavingsAllocationMinor - cycle.savingsAllocationMinor
+        if (delta == 0L) {
+            return@withTransaction Result.success(Unit)
+        }
+
+        val cyclePositiveTxs = savingsDao.getPositiveTransactionsForCycle(cycleId)
+        val primaryAccount = savingsDao.getPrimaryAccount()
+        val cycleAccountIds = cyclePositiveTxs.map { it.savingsAccountId }.distinct()
+
+        val targetAccountIds = when {
+            cycleAccountIds.isNotEmpty() -> cycleAccountIds
+            primaryAccount != null -> listOf(primaryAccount.id)
+            else -> return@withTransaction Result.failure(
+                IllegalStateException("No savings account available")
+            )
+        }
+
+        // Recalculated initial spending includes all cycle income (base + any added income),
+        // so extraBudgetAllocationMinor must be reset to 0L to avoid double-counting income.
+        // carryForwardMinor is preserved unchanged.
+        val newInitialSpending = FinancialCalculator.calculateInitialSpendingBudget(
+            totalIncomeMinor = cycle.totalIncomeMinor,
+            savingsAllocationMinor = newSavingsAllocationMinor
+        )
+        budgetCycleDao.update(
+            cycle.copy(
+                savingsAllocationMinor = newSavingsAllocationMinor,
+                initialSpendingBudgetMinor = newInitialSpending,
+                extraBudgetAllocationMinor = 0L
+            )
+        )
+
+        val now = DateUtils.nowEpochMs()
+        if (delta > 0L) {
+            savingsDao.insertTransaction(
+                SavingsTransactionEntity(
+                    savingsAccountId = targetAccountIds.first(),
+                    amountMinor = delta,
+                    type = SavingsTransactionType.ALLOCATION,
+                    dateEpochDay = DateUtils.todayEpochDay(),
+                    description = "Weekly savings adjustment",
+                    budgetCycleId = cycleId,
+                    createdAtEpochMs = now
+                )
+            )
+        } else {
+            var remainingReduction = -delta
+            for (accountId in targetAccountIds) {
+                if (remainingReduction <= 0L) break
+                val availableBalance = savingsDao.getAccountBalance(accountId)
+                val withdrawAmount = minOf(remainingReduction, availableBalance).coerceAtLeast(0L)
+                if (withdrawAmount > 0L) {
+                    savingsDao.insertTransaction(
+                        SavingsTransactionEntity(
+                            savingsAccountId = accountId,
+                            amountMinor = withdrawAmount,
+                            type = SavingsTransactionType.WITHDRAWAL,
+                            dateEpochDay = DateUtils.todayEpochDay(),
+                            description = "Weekly savings adjustment",
+                            budgetCycleId = cycleId,
+                            createdAtEpochMs = now
+                        )
+                    )
+                    remainingReduction -= withdrawAmount
+                }
+            }
+        }
+
+        Result.success(Unit)
+    }
 }

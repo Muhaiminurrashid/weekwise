@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.weekwise.app.presentation.onboarding.OnboardingViewModel
+import com.weekwise.app.presentation.theme.LocalExtraColors
 import kotlinx.coroutines.delay
 
 @Composable
@@ -36,6 +37,7 @@ fun SplashScreen(
     viewModel: OnboardingViewModel = hiltViewModel()
 ) {
     val onboardingCompleted by viewModel.isOnboardingCompleted.collectAsStateWithLifecycle()
+    val extra = LocalExtraColors.current
 
     LaunchedEffect(onboardingCompleted) {
         if (onboardingCompleted != null) {
@@ -55,8 +57,8 @@ fun SplashScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.secondary
+                        extra.heroStart,
+                        extra.heroEnd
                     )
                 )
             )

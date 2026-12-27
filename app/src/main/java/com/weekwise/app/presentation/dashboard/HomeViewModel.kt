@@ -2,43 +2,51 @@ package com.weekwise.app.presentation.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.data.entity.TransactionWithCategory
 import com.weekwise.app.data.preferences.UserPreferences
 import com.weekwise.app.data.preferences.UserPreferencesDataStore
 import com.weekwise.app.data.repository.BudgetRepository
-import com.weekwise.app.data.repository.SavingsRepository
 import com.weekwise.app.data.repository.TransactionRepository
 import com.weekwise.app.domain.calculation.FinancialCalculator
 import com.weekwise.app.domain.model.CycleMetrics
-import com.weekwise.app.domain.model.DailySpendingPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+data class EditSavingsDialogState(
+    val isOpen: Boolean = false,
+    val errorMessage: String? = null,
+    val isSaving: Boolean = false
+)
 
 data class HomeUiState(
     val isLoading: Boolean = true,
     val preferences: UserPreferences = UserPreferences(),
     val metrics: CycleMetrics? = null,
-    val dailySpending: List<DailySpendingPoint> = emptyList(),
     val recentTransactions: List<TransactionWithCategory> = emptyList(),
-    val totalSavingsBalanceMinor: Long = 0L
+    val editSavingsDialog: EditSavingsDialogState = EditSavingsDialogState()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    budgetRepository: BudgetRepository,
+    private val budgetRepository: BudgetRepository,
     transactionRepository: TransactionRepository,
-    savingsRepository: SavingsRepository,
     preferencesDataStore: UserPreferencesDataStore
 ) : ViewModel() {
+
+    private val _dialogState = MutableStateFlow(EditSavingsDialogState())
 
     private val activeCycleTransactionsFlow = budgetRepository.observeActiveCycle()
         .flatMapLatest { cycle ->
@@ -54,14 +62,14 @@ class HomeViewModel @Inject constructor(
     val uiState: StateFlow<HomeUiState> = combine(
         preferencesDataStore.preferences,
         activeCycleTransactionsFlow,
-        savingsRepository.observeTotalSavingsBalance()
-    ) { prefs, (cycle, transactions), totalSavings ->
+        _dialogState
+    ) { prefs, (cycle, transactions), dialogState ->
         if (cycle == null) {
             HomeUiState(
                 isLoading = false,
                 preferences = prefs,
                 metrics = null,
-                totalSavingsBalanceMinor = totalSavings
+                editSavingsDialog = EditSavingsDialogState()
             )
         } else {
             val today = DateUtils.todayEpochDay()
@@ -71,14 +79,12 @@ class HomeViewModel @Inject constructor(
                 todayEpochDay = today,
                 currencyCode = prefs.currencyCode
             )
-            val dailySpending = FinancialCalculator.buildDailySpendingSeries(cycle, transactions)
             HomeUiState(
                 isLoading = false,
                 preferences = prefs,
                 metrics = metrics,
-                dailySpending = dailySpending,
                 recentTransactions = transactions.take(5),
-                totalSavingsBalanceMinor = totalSavings
+                editSavingsDialog = dialogState
             )
         }
     }.stateIn(
@@ -86,4 +92,38 @@ class HomeViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = HomeUiState(isLoading = true)
     )
+
+    fun openEditSavingsDialog() {
+        _dialogState.value = EditSavingsDialogState(isOpen = true)
+    }
+
+    fun dismissEditSavingsDialog() {
+        _dialogState.value = EditSavingsDialogState(isOpen = false)
+    }
+
+    fun clearEditSavingsError() {
+        _dialogState.update { it.copy(errorMessage = null) }
+    }
+
+    fun updateCycleSavings(cycleId: Long, amountText: String) {
+        val parsed = CurrencyFormatter.parseToMinorUnits(amountText)
+        if (parsed == null) {
+            _dialogState.update { it.copy(errorMessage = "Enter a valid amount") }
+            return
+        }
+        viewModelScope.launch {
+            _dialogState.update { it.copy(isSaving = true, errorMessage = null) }
+            val result = budgetRepository.updateCycleSavingsAllocation(cycleId, parsed)
+            if (result.isSuccess) {
+                _dialogState.value = EditSavingsDialogState(isOpen = false)
+            } else {
+                _dialogState.update {
+                    it.copy(
+                        isSaving = false,
+                        errorMessage = result.exceptionOrNull()?.message ?: "Failed to update savings"
+                    )
+                }
+            }
+        }
+    }
 }

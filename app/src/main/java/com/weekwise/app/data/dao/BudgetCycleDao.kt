@@ -24,9 +24,6 @@ interface BudgetCycleDao {
     suspend fun getAllCycles(): List<BudgetCycleEntity>
 
     @Query("SELECT * FROM budget_cycles WHERE id = :id")
-    fun observeCycleById(id: Long): Flow<BudgetCycleEntity?>
-
-    @Query("SELECT * FROM budget_cycles WHERE id = :id")
     suspend fun getCycleById(id: Long): BudgetCycleEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
