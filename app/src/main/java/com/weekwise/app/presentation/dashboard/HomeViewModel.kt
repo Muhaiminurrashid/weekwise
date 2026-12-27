@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
+import com.weekwise.app.data.entity.CycleStatus
 import com.weekwise.app.data.entity.TransactionWithCategory
 import com.weekwise.app.data.preferences.UserPreferences
 import com.weekwise.app.data.preferences.UserPreferencesDataStore
@@ -30,12 +31,19 @@ data class EditSavingsDialogState(
     val isSaving: Boolean = false
 )
 
+data class EditCycleDialogState(
+    val isOpen: Boolean = false,
+    val errorMessage: String? = null,
+    val isSaving: Boolean = false
+)
+
 data class HomeUiState(
     val isLoading: Boolean = true,
     val preferences: UserPreferences = UserPreferences(),
     val metrics: CycleMetrics? = null,
     val recentTransactions: List<TransactionWithCategory> = emptyList(),
-    val editSavingsDialog: EditSavingsDialogState = EditSavingsDialogState()
+    val editSavingsDialog: EditSavingsDialogState = EditSavingsDialogState(),
+    val editCycleDialog: EditCycleDialogState = EditCycleDialogState()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -47,6 +55,7 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _dialogState = MutableStateFlow(EditSavingsDialogState())
+    private val _editCycleDialogState = MutableStateFlow(EditCycleDialogState())
 
     private val activeCycleTransactionsFlow = budgetRepository.observeActiveCycle()
         .flatMapLatest { cycle ->
@@ -62,14 +71,16 @@ class HomeViewModel @Inject constructor(
     val uiState: StateFlow<HomeUiState> = combine(
         preferencesDataStore.preferences,
         activeCycleTransactionsFlow,
-        _dialogState
-    ) { prefs, (cycle, transactions), dialogState ->
+        _dialogState,
+        _editCycleDialogState
+    ) { prefs, (cycle, transactions), dialogState, editCycleState ->
         if (cycle == null) {
             HomeUiState(
                 isLoading = false,
                 preferences = prefs,
                 metrics = null,
-                editSavingsDialog = EditSavingsDialogState()
+                editSavingsDialog = EditSavingsDialogState(),
+                editCycleDialog = EditCycleDialogState()
             )
         } else {
             val today = DateUtils.todayEpochDay()
@@ -84,7 +95,8 @@ class HomeViewModel @Inject constructor(
                 preferences = prefs,
                 metrics = metrics,
                 recentTransactions = transactions.take(5),
-                editSavingsDialog = dialogState
+                editSavingsDialog = dialogState,
+                editCycleDialog = editCycleState
             )
         }
     }.stateIn(
@@ -121,6 +133,47 @@ class HomeViewModel @Inject constructor(
                     it.copy(
                         isSaving = false,
                         errorMessage = result.exceptionOrNull()?.message ?: "Failed to update savings"
+                    )
+                }
+            }
+        }
+    }
+
+    fun openEditCycleDialog() {
+        _editCycleDialogState.value = EditCycleDialogState(isOpen = true)
+    }
+
+    fun dismissEditCycleDialog() {
+        _editCycleDialogState.value = EditCycleDialogState(isOpen = false)
+    }
+
+    fun updateActiveCycle(
+        cycleId: Long,
+        startDateEpochDay: Long,
+        endDateEpochDay: Long,
+        totalIncomeMinor: Long,
+        savingsAllocationMinor: Long,
+        carryForwardMinor: Long,
+        status: CycleStatus
+    ) {
+        viewModelScope.launch {
+            _editCycleDialogState.update { it.copy(isSaving = true, errorMessage = null) }
+            val result = budgetRepository.updateCycleDetails(
+                cycleId = cycleId,
+                startDateEpochDay = startDateEpochDay,
+                endDateEpochDay = endDateEpochDay,
+                totalIncomeMinor = totalIncomeMinor,
+                savingsAllocationMinor = savingsAllocationMinor,
+                carryForwardMinor = carryForwardMinor,
+                status = status
+            )
+            if (result.isSuccess) {
+                _editCycleDialogState.value = EditCycleDialogState(isOpen = false)
+            } else {
+                _editCycleDialogState.update {
+                    it.copy(
+                        isSaving = false,
+                        errorMessage = result.exceptionOrNull()?.message ?: "Failed to update cycle"
                     )
                 }
             }

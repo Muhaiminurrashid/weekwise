@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
+import com.weekwise.app.data.entity.BudgetCycleEntity
 import com.weekwise.app.data.entity.CategoryEntity
 import com.weekwise.app.data.entity.IncomeAllocation
 import com.weekwise.app.data.entity.IncomeSourceEntity
@@ -48,6 +49,7 @@ data class TransactionHistoryUiState(
 
 data class ExpenseFormState(
     val transactionId: Long? = null,
+    val selectedCycleId: Long? = null,
     val amountText: String = "",
     val selectedCategoryId: Long? = null,
     val title: String = "",
@@ -62,6 +64,8 @@ data class ExpenseFormState(
 )
 
 data class IncomeFormState(
+    val transactionId: Long? = null,
+    val selectedCycleId: Long? = null,
     val amountText: String = "",
     val selectedSourceName: String = "Freelance",
     val selectedCategoryId: Long? = null,
@@ -130,6 +134,10 @@ class TransactionsViewModel @Inject constructor(
         savingsRepository.observeAccountSummaries()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val cycles: StateFlow<List<BudgetCycleEntity>> =
+        budgetRepository.observeAllCycles()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val currencyCode: StateFlow<String> = preferencesDataStore.preferences
         .combine(MutableStateFlow(Unit)) { prefs, _ -> prefs.currencyCode }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "BDT")
@@ -156,6 +164,7 @@ class TransactionsViewModel @Inject constructor(
             val tx = transactionRepository.getById(transactionId) ?: return@launch
             _expenseForm.value = ExpenseFormState(
                 transactionId = tx.id,
+                selectedCycleId = tx.budgetCycleId,
                 amountText = CurrencyFormatter.minorToEditableString(tx.amountMinor),
                 selectedCategoryId = tx.categoryId,
                 title = tx.title,
@@ -166,6 +175,8 @@ class TransactionsViewModel @Inject constructor(
             )
         }
     }
+
+    fun updateExpenseCycle(cycleId: Long) = _expenseForm.update { it.copy(selectedCycleId = cycleId) }
 
     fun updateExpenseAmount(v: String) = _expenseForm.update { it.copy(amountText = v, errorMessage = null) }
     fun updateExpenseCategory(id: Long) = _expenseForm.update { it.copy(selectedCategoryId = id, errorMessage = null) }
@@ -190,18 +201,20 @@ class TransactionsViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            val activeCycle = budgetRepository.getActiveCycle()
-            if (activeCycle == null) {
-                _expenseForm.update { it.copy(errorMessage = "No active budget cycle found.") }
+            val targetCycle = state.selectedCycleId?.let { budgetRepository.getCycleById(it) }
+                ?: budgetRepository.getActiveCycle()
+                ?: cycles.value.firstOrNull()
+            if (targetCycle == null) {
+                _expenseForm.update { it.copy(errorMessage = "No budget cycle found. Create a cycle first.") }
                 return@launch
             }
 
             if (!forceConfirmOverspend) {
-                val txs = transactionRepository.getByCycle(activeCycle.id)
+                val txs = transactionRepository.getByCycle(targetCycle.id)
                 val existingAmount = if (state.transactionId != null) {
                     txs.firstOrNull { it.transaction.id == state.transactionId }?.transaction?.amountMinor ?: 0L
                 } else 0L
-                val metrics = FinancialCalculator.calculateCycleMetrics(activeCycle, txs)
+                val metrics = FinancialCalculator.calculateCycleMetrics(targetCycle, txs)
                 val effectiveRemaining = metrics.remainingSpendingBudgetMinor + existingAmount
                 if (amountMinor > effectiveRemaining) {
                     val code = preferencesDataStore.preferences.first().currencyCode
@@ -218,7 +231,7 @@ class TransactionsViewModel @Inject constructor(
             _expenseForm.update { it.copy(isSaving = true, showOverspendWarning = false, errorMessage = null) }
             val result = recordExpenseUseCase.saveExpense(
                 existingTransactionId = state.transactionId,
-                cycleId = activeCycle.id,
+                cycleId = targetCycle.id,
                 amountMinor = amountMinor,
                 categoryId = categoryId,
                 title = state.title,
@@ -241,12 +254,38 @@ class TransactionsViewModel @Inject constructor(
 
     fun deleteTransaction(transactionId: Long, onDeleted: () -> Unit) {
         viewModelScope.launch {
-            recordExpenseUseCase.deleteExpense(transactionId)
+            val tx = transactionRepository.getById(transactionId)
+            if (tx?.type == TransactionType.INCOME) {
+                recordIncomeUseCase.deleteIncome(transactionId)
+            } else {
+                recordExpenseUseCase.deleteExpense(transactionId)
+            }
             onDeleted()
         }
     }
 
     // Income Form
+    fun loadIncomeForEdit(transactionId: Long?) {
+        if (transactionId == null || transactionId <= 0L) {
+            _incomeForm.value = IncomeFormState()
+            return
+        }
+        viewModelScope.launch {
+            val tx = transactionRepository.getById(transactionId) ?: return@launch
+            _incomeForm.value = IncomeFormState(
+                transactionId = tx.id,
+                selectedCycleId = tx.budgetCycleId,
+                amountText = CurrencyFormatter.minorToEditableString(tx.amountMinor),
+                selectedSourceName = tx.title.ifBlank { "Additional Income" },
+                selectedCategoryId = tx.categoryId,
+                description = tx.description,
+                dateEpochDay = tx.transactionDateEpochDay,
+                allocation = tx.incomeAllocation ?: IncomeAllocation.SPENDING
+            )
+        }
+    }
+
+    fun updateIncomeCycle(cycleId: Long) = _incomeForm.update { it.copy(selectedCycleId = cycleId) }
     fun updateIncomeAmount(v: String) = _incomeForm.update { it.copy(amountText = v, errorMessage = null) }
     fun updateIncomeSource(name: String) = _incomeForm.update { it.copy(selectedSourceName = name, errorMessage = null) }
     fun updateIncomeCategory(id: Long) = _incomeForm.update { it.copy(selectedCategoryId = id) }
@@ -279,14 +318,17 @@ class TransactionsViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            val activeCycle = budgetRepository.getActiveCycle()
-            if (activeCycle == null) {
-                _incomeForm.update { it.copy(errorMessage = "No active budget cycle found.") }
+            val targetCycle = state.selectedCycleId?.let { budgetRepository.getCycleById(it) }
+                ?: budgetRepository.getActiveCycle()
+                ?: cycles.value.firstOrNull()
+            if (targetCycle == null) {
+                _incomeForm.update { it.copy(errorMessage = "No budget cycle found. Create a cycle first.") }
                 return@launch
             }
             _incomeForm.update { it.copy(isSaving = true, errorMessage = null) }
             val result = recordIncomeUseCase(
-                cycleId = activeCycle.id,
+                existingTransactionId = state.transactionId,
+                cycleId = targetCycle.id,
                 amountMinor = amountMinor,
                 categoryId = catId,
                 sourceName = state.selectedSourceName,

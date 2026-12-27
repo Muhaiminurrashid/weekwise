@@ -107,6 +107,18 @@ interface SavingsDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransaction(tx: SavingsTransactionEntity): Long
 
+    @Query("DELETE FROM savings_transactions WHERE id = :id")
+    suspend fun deleteTransactionById(id: Long)
+
+    @Query("DELETE FROM savings_transactions WHERE budgetCycleId = :cycleId")
+    suspend fun deleteTransactionsByCycleId(cycleId: Long)
+
+    @Query("DELETE FROM savings_transactions WHERE savingsAccountId = :accountId")
+    suspend fun deleteTransactionsByAccountId(accountId: Long)
+
+    @Query("DELETE FROM savings_accounts WHERE id = :accountId")
+    suspend fun deleteAccountById(accountId: Long)
+
     @Query("DELETE FROM savings_transactions")
     suspend fun deleteAllTransactions()
 

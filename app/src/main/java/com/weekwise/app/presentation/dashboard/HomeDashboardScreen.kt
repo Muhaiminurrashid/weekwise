@@ -20,9 +20,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.EditCalendar
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -60,6 +60,7 @@ import com.weekwise.app.presentation.components.AmountInputField
 import com.weekwise.app.presentation.components.BalanceHeroCard
 import com.weekwise.app.presentation.components.EmptyStateView
 import com.weekwise.app.presentation.components.TransactionRow
+import com.weekwise.app.presentation.cycles.EditBudgetCycleDialog
 import com.weekwise.app.presentation.theme.LocalExtraColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -79,8 +80,9 @@ fun HomeDashboardScreen(
 
     val activeMetrics = state.metrics
     LaunchedEffect(activeMetrics == null) {
-        if (activeMetrics == null && state.editSavingsDialog.isOpen) {
-            viewModel.dismissEditSavingsDialog()
+        if (activeMetrics == null) {
+            if (state.editSavingsDialog.isOpen) viewModel.dismissEditSavingsDialog()
+            if (state.editCycleDialog.isOpen) viewModel.dismissEditCycleDialog()
         }
     }
 
@@ -95,6 +97,27 @@ fun HomeDashboardScreen(
             onDismiss = viewModel::dismissEditSavingsDialog,
             onSave = { amountText ->
                 viewModel.updateCycleSavings(activeMetrics.cycle.id, amountText)
+            }
+        )
+    }
+
+    if (state.editCycleDialog.isOpen && activeMetrics != null) {
+        EditBudgetCycleDialog(
+            cycle = activeMetrics.cycle,
+            currencyCode = state.preferences.currencyCode,
+            isSaving = state.editCycleDialog.isSaving,
+            serverError = state.editCycleDialog.errorMessage,
+            onDismiss = viewModel::dismissEditCycleDialog,
+            onSave = { start, end, income, savings, carry, status ->
+                viewModel.updateActiveCycle(
+                    cycleId = activeMetrics.cycle.id,
+                    startDateEpochDay = start,
+                    endDateEpochDay = end,
+                    totalIncomeMinor = income,
+                    savingsAllocationMinor = savings,
+                    carryForwardMinor = carry,
+                    status = status
+                )
             }
         )
     }
@@ -125,7 +148,8 @@ fun HomeDashboardScreen(
                                     m.cycle.endDateEpochDay
                                 ),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.clickable { viewModel.openEditCycleDialog() }
                             )
                         }
                     }
@@ -242,7 +266,7 @@ fun HomeDashboardScreen(
                         QuickActionsRow(
                             onAddExpense = onAddExpense,
                             onAddIncome = onAddIncome,
-                            onEditSavings = viewModel::openEditSavingsDialog
+                            onEditWeek = viewModel::openEditCycleDialog
                         )
                     }
 
@@ -301,7 +325,7 @@ fun HomeDashboardScreen(
 private fun QuickActionsRow(
     onAddExpense: () -> Unit,
     onAddIncome: () -> Unit,
-    onEditSavings: () -> Unit
+    onEditWeek: () -> Unit
 ) {
     val extra = LocalExtraColors.current
     Row(
@@ -323,10 +347,10 @@ private fun QuickActionsRow(
             modifier = Modifier.weight(1f)
         )
         QuickActionButton(
-            icon = Icons.Rounded.Savings,
-            label = "Edit Savings",
+            icon = Icons.Rounded.EditCalendar,
+            label = "Edit Week",
             tint = MaterialTheme.colorScheme.secondary,
-            onClick = onEditSavings,
+            onClick = onEditWeek,
             modifier = Modifier.weight(1f)
         )
     }

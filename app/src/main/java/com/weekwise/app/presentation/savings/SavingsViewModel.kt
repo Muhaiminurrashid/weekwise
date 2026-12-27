@@ -36,6 +36,7 @@ data class SavingsTxFormState(
     val isWithdrawal: Boolean = false,
     val amountText: String = "",
     val description: String = "",
+    val dateEpochDay: Long = DateUtils.todayEpochDay(),
     val isSaving: Boolean = false,
     val errorMessage: String? = null
 )
@@ -108,6 +109,20 @@ class SavingsViewModel @Inject constructor(
     fun updateTxAmount(v: String) = _txForm.update { it.copy(amountText = v, errorMessage = null) }
     fun updateTxDescription(v: String) = _txForm.update { it.copy(description = v) }
     fun updateTxIsWithdrawal(w: Boolean) = _txForm.update { it.copy(isWithdrawal = w, errorMessage = null) }
+    fun updateTxDate(epochDay: Long) = _txForm.update { it.copy(dateEpochDay = epochDay) }
+
+    fun deleteGoal(accountId: Long, onDone: () -> Unit) {
+        viewModelScope.launch {
+            savingsRepository.deleteGoal(accountId)
+            onDone()
+        }
+    }
+
+    fun deleteSavingsTransaction(transactionId: Long) {
+        viewModelScope.launch {
+            savingsRepository.deleteTransaction(transactionId)
+        }
+    }
 
     fun submitSavingsTransaction(onSuccess: () -> Unit) {
         val state = _txForm.value
@@ -123,7 +138,7 @@ class SavingsViewModel @Inject constructor(
                 accountId = state.accountId,
                 amountMinor = amountMinor,
                 type = if (state.isWithdrawal) SavingsTransactionType.WITHDRAWAL else SavingsTransactionType.DEPOSIT,
-                dateEpochDay = DateUtils.todayEpochDay(),
+                dateEpochDay = state.dateEpochDay,
                 description = state.description.ifBlank {
                     if (state.isWithdrawal) "Savings withdrawal" else "Manual savings deposit"
                 }

@@ -38,10 +38,26 @@ class CategoryRepository @Inject constructor(
         )
     }
 
+    suspend fun updateCategory(category: CategoryEntity) = categoryDao.update(category)
+
     suspend fun deleteCategoryIfUnused(category: CategoryEntity): Boolean {
         val count = categoryDao.countTransactionsForCategory(category.id)
         if (count > 0 || !category.isCustom) return false
         categoryDao.delete(category)
         return true
+    }
+
+    suspend fun addIncomeSource(name: String): Long {
+        return incomeSourceDao.insert(
+            IncomeSourceEntity(
+                name = name.trim(),
+                iconKey = "payments",
+                isDefault = false
+            )
+        )
+    }
+
+    suspend fun deleteIncomeSource(source: IncomeSourceEntity) {
+        incomeSourceDao.delete(source)
     }
 }

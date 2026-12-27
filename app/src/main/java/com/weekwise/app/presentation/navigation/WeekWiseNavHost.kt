@@ -189,7 +189,7 @@ fun WeekWiseNavHost() {
                 composable(Screen.Home.route) {
                     HomeDashboardScreen(
                         onAddExpense = { navController.navigate(Screen.AddExpense.createRoute()) },
-                        onAddIncome = { navController.navigate(Screen.AddIncome.route) },
+                        onAddIncome = { navController.navigate(Screen.AddIncome.createRoute()) },
                         onViewAllTransactions = {
                             navController.navigate(Screen.Transactions.route) {
                                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -259,8 +259,18 @@ fun WeekWiseNavHost() {
                     )
                 }
 
-                composable(Screen.AddIncome.route) {
+                composable(
+                    route = Screen.AddIncome.route,
+                    arguments = listOf(
+                        navArgument("transactionId") {
+                            type = NavType.LongType
+                            defaultValue = -1L
+                        }
+                    )
+                ) { entry ->
+                    val txId = entry.arguments?.getLong("transactionId")?.takeIf { it > 0L }
                     AddIncomeScreen(
+                        transactionId = txId,
                         onBack = { navController.popBackStack() },
                         onSaved = { navController.popBackStack() }
                     )
@@ -276,6 +286,9 @@ fun WeekWiseNavHost() {
                         onBack = { navController.popBackStack() },
                         onEditExpense = { id ->
                             navController.navigate(Screen.AddExpense.createRoute(id))
+                        },
+                        onEditIncome = { id ->
+                            navController.navigate(Screen.AddIncome.createRoute(id))
                         }
                     )
                 }

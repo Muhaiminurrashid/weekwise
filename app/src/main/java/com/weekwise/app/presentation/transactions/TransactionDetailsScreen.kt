@@ -52,6 +52,7 @@ fun TransactionDetailsScreen(
     transactionId: Long,
     onBack: () -> Unit,
     onEditExpense: (Long) -> Unit,
+    onEditIncome: (Long) -> Unit,
     viewModel: TransactionsViewModel = hiltViewModel()
 ) {
     val item by viewModel.observeTransactionDetails(transactionId)
@@ -84,8 +85,16 @@ fun TransactionDetailsScreen(
                     }
                 },
                 actions = {
-                    if (item?.transaction?.type == TransactionType.EXPENSE) {
-                        IconButton(onClick = { onEditExpense(transactionId) }) {
+                    if (item != null) {
+                        IconButton(
+                            onClick = {
+                                if (item?.transaction?.type == TransactionType.INCOME) {
+                                    onEditIncome(transactionId)
+                                } else {
+                                    onEditExpense(transactionId)
+                                }
+                            }
+                        ) {
                             Icon(Icons.Rounded.Edit, contentDescription = "Edit")
                         }
                     }

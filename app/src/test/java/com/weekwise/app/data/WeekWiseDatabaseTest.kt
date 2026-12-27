@@ -41,7 +41,7 @@ class WeekWiseDatabaseTest {
             WeekWiseDatabase::class.java
         ).allowMainThreadQueries().build()
 
-        budgetRepository = BudgetRepository(db, db.budgetCycleDao(), db.savingsDao())
+        budgetRepository = BudgetRepository(db, db.budgetCycleDao(), db.savingsDao(), db.transactionDao())
         transactionRepository = TransactionRepository(db.transactionDao())
         savingsRepository = SavingsRepository(db, db.savingsDao())
         recordExpenseUseCase = RecordExpenseUseCase(db.budgetCycleDao(), db.transactionDao())
@@ -388,5 +388,104 @@ class WeekWiseDatabaseTest {
         val cycle = budgetRepository.getCycleById(cycleId)!!
         assertThat(cycle.savingsAllocationMinor).isEqualTo(0L)
         assertThat(cycle.initialSpendingBudgetMinor).isEqualTo(100_000L)
+    }
+
+    @Test
+    fun `updateCycleDetails updates dates, income, savings, carry forward, and syncs savings`() = runTest {
+        seedDefaults()
+        val cycleId = budgetRepository.createInitialCycle(
+            startDateEpochDay = 100L,
+            durationDays = 7,
+            totalIncomeMinor = 150_000L,
+            savingsAllocationMinor = 30_000L
+        )
+
+        val result = budgetRepository.updateCycleDetails(
+            cycleId = cycleId,
+            startDateEpochDay = 97L,
+            endDateEpochDay = 105L,
+            totalIncomeMinor = 200_000L,
+            savingsAllocationMinor = 50_000L,
+            carryForwardMinor = 10_000L,
+            status = CycleStatus.ACTIVE
+        )
+        assertThat(result.isSuccess).isTrue()
+
+        val updated = budgetRepository.getCycleById(cycleId)!!
+        assertThat(updated.startDateEpochDay).isEqualTo(97L)
+        assertThat(updated.endDateEpochDay).isEqualTo(105L)
+        assertThat(updated.totalIncomeMinor).isEqualTo(200_000L)
+        assertThat(updated.savingsAllocationMinor).isEqualTo(50_000L)
+        assertThat(updated.initialSpendingBudgetMinor).isEqualTo(150_000L)
+        assertThat(updated.carryForwardMinor).isEqualTo(10_000L)
+        assertThat(savingsRepository.observeTotalSavingsBalance().first()).isEqualTo(50_000L)
+    }
+
+    @Test
+    fun `backdated expense outside cycle range is allowed and deleteCycle removes cycle data`() = runTest {
+        seedDefaults()
+        val cycleId = budgetRepository.createInitialCycle(100L, 7, 100_000L, 20_000L)
+        val foodCatId = db.categoryDao().getAll().first().id
+
+        val res = recordExpenseUseCase.saveExpense(
+            cycleId = cycleId,
+            amountMinor = 15_000L,
+            categoryId = foodCatId,
+            title = "Backdated Coffee",
+            description = "",
+            dateEpochDay = 95L,
+            paymentMethod = "Cash",
+            notes = ""
+        )
+        assertThat(res.isSuccess).isTrue()
+        assertThat(transactionRepository.sumExpensesForCycle(cycleId)).isEqualTo(15_000L)
+
+        budgetRepository.deleteCycle(cycleId)
+        assertThat(budgetRepository.getCycleById(cycleId)).isNull()
+        assertThat(transactionRepository.getByCycle(cycleId)).isEmpty()
+        assertThat(savingsRepository.observeTotalSavingsBalance().first()).isEqualTo(0L)
+    }
+
+    @Test
+    fun `edit and delete income transaction updates cycle totals accurately`() = runTest {
+        seedDefaults()
+        val cycleId = budgetRepository.createInitialCycle(100L, 7, 100_000L, 20_000L)
+        val incomeCatId = db.categoryDao().getAll().last().id
+
+        val txId = recordIncomeUseCase(
+            cycleId = cycleId,
+            amountMinor = 40_000L,
+            categoryId = incomeCatId,
+            sourceName = "Freelance",
+            description = "",
+            dateEpochDay = 101L,
+            allocation = IncomeAllocation.SPENDING
+        ).getOrThrow()
+
+        var cycle = budgetRepository.getCycleById(cycleId)!!
+        assertThat(cycle.totalIncomeMinor).isEqualTo(140_000L)
+        assertThat(cycle.extraBudgetAllocationMinor).isEqualTo(40_000L)
+
+        // Edit income to 60_000
+        recordIncomeUseCase(
+            existingTransactionId = txId,
+            cycleId = cycleId,
+            amountMinor = 60_000L,
+            categoryId = incomeCatId,
+            sourceName = "Freelance",
+            description = "Updated",
+            dateEpochDay = 101L,
+            allocation = IncomeAllocation.SPENDING
+        ).getOrThrow()
+
+        cycle = budgetRepository.getCycleById(cycleId)!!
+        assertThat(cycle.totalIncomeMinor).isEqualTo(160_000L)
+        assertThat(cycle.extraBudgetAllocationMinor).isEqualTo(60_000L)
+
+        // Delete income
+        recordIncomeUseCase.deleteIncome(txId)
+        cycle = budgetRepository.getCycleById(cycleId)!!
+        assertThat(cycle.totalIncomeMinor).isEqualTo(100_000L)
+        assertThat(cycle.extraBudgetAllocationMinor).isEqualTo(0L)
     }
 }

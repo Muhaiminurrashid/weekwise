@@ -11,10 +11,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -25,18 +28,25 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.presentation.components.AmountInputField
+import com.weekwise.app.presentation.components.WeekWiseDatePickerDialog
 import com.weekwise.app.presentation.theme.LocalExtraColors
 import java.time.DayOfWeek
 
@@ -50,6 +60,17 @@ fun InitialBudgetSetupScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val extra = LocalExtraColors.current
     val symbol = CurrencyFormatter.symbolFor(state.currencyCode)
+    var showStartDatePicker by remember { mutableStateOf(false) }
+    var customDurationSelected by remember { mutableStateOf(false) }
+    var customDurationText by remember { mutableStateOf(state.durationDays.toString()) }
+
+    if (showStartDatePicker) {
+        WeekWiseDatePickerDialog(
+            initialEpochDay = state.startDateEpochDay,
+            onDateSelected = viewModel::updateStartDate,
+            onDismiss = { showStartDatePicker = false }
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -87,7 +108,7 @@ fun InitialBudgetSetupScreen(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Budget Cycle Start Day",
+                    text = "Cycle Start Date",
                     style = MaterialTheme.typography.titleSmall
                 )
                 FlowRow(
@@ -102,6 +123,15 @@ fun InitialBudgetSetupScreen(
                         )
                     }
                 }
+                OutlinedButton(
+                    onClick = { showStartDatePicker = true },
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text("Starts: ${DateUtils.formatRelativeDate(state.startDateEpochDay)}")
+                }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -109,15 +139,51 @@ fun InitialBudgetSetupScreen(
                     text = "Budget Duration",
                     style = MaterialTheme.typography.titleSmall
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(7, 14, 30).forEach { days ->
                         FilterChip(
-                            selected = state.durationDays == days,
-                            onClick = { viewModel.updateDurationDays(days) },
+                            selected = !customDurationSelected && state.durationDays == days,
+                            onClick = {
+                                customDurationSelected = false
+                                viewModel.updateDurationDays(days)
+                            },
                             label = { Text("$days days") }
                         )
                     }
+                    FilterChip(
+                        selected = customDurationSelected || state.durationDays !in listOf(7, 14, 30),
+                        onClick = {
+                            customDurationSelected = true
+                            customDurationText = state.durationDays.toString()
+                        },
+                        label = { Text("Custom") }
+                    )
                 }
+                if (customDurationSelected || state.durationDays !in listOf(7, 14, 30)) {
+                    OutlinedTextField(
+                        value = customDurationText,
+                        onValueChange = { input ->
+                            val digits = input.filter { it.isDigit() }
+                            customDurationText = digits
+                            digits.toIntOrNull()?.let { viewModel.updateDurationDays(it) }
+                        },
+                        label = { Text("Custom days (1–365)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Text(
+                    text = "Cycle dates: ${
+                        DateUtils.formatDateRange(
+                            state.startDateEpochDay,
+                            state.startDateEpochDay + state.durationDays - 1
+                        )
+                    }",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             // Live Confirmation Summary Card

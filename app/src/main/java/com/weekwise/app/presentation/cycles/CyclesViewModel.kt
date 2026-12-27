@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.data.entity.BudgetCycleEntity
+import com.weekwise.app.data.entity.CycleStatus
 import com.weekwise.app.data.entity.SavingsAccountSummary
 import com.weekwise.app.data.preferences.UserPreferencesDataStore
 import com.weekwise.app.data.repository.BudgetRepository
@@ -133,7 +134,7 @@ class CyclesViewModel @Inject constructor(
         _newCycleForm.update { it.copy(startDateEpochDay = epochDay) }
 
     fun updateDuration(days: Int) =
-        _newCycleForm.update { it.copy(durationDays = days.coerceIn(1, 31)) }
+        _newCycleForm.update { it.copy(durationDays = days.coerceIn(1, 365)) }
 
     fun updateIncomeText(v: String) =
         _newCycleForm.update { it.copy(incomeText = v, errorMessage = null) }
@@ -174,6 +175,53 @@ class CyclesViewModel @Inject constructor(
                     it.copy(isSaving = false, errorMessage = e.message ?: "Failed to start new cycle")
                 }
             }
+        }
+    }
+
+    private val _editCycleError = MutableStateFlow<String?>(null)
+    val editCycleError: StateFlow<String?> = _editCycleError.asStateFlow()
+
+    private val _isEditingCycle = MutableStateFlow(false)
+    val isEditingCycle: StateFlow<Boolean> = _isEditingCycle.asStateFlow()
+
+    fun clearEditCycleError() {
+        _editCycleError.value = null
+    }
+
+    fun updateCycleDetails(
+        cycleId: Long,
+        startDateEpochDay: Long,
+        endDateEpochDay: Long,
+        totalIncomeMinor: Long,
+        savingsAllocationMinor: Long,
+        carryForwardMinor: Long,
+        status: CycleStatus,
+        onSuccess: () -> Unit
+    ) {
+        viewModelScope.launch {
+            _isEditingCycle.value = true
+            _editCycleError.value = null
+            val result = budgetRepository.updateCycleDetails(
+                cycleId = cycleId,
+                startDateEpochDay = startDateEpochDay,
+                endDateEpochDay = endDateEpochDay,
+                totalIncomeMinor = totalIncomeMinor,
+                savingsAllocationMinor = savingsAllocationMinor,
+                carryForwardMinor = carryForwardMinor,
+                status = status
+            )
+            _isEditingCycle.value = false
+            if (result.isSuccess) {
+                onSuccess()
+            } else {
+                _editCycleError.value = result.exceptionOrNull()?.message ?: "Failed to update cycle"
+            }
+        }
+    }
+
+    fun deleteCycle(cycleId: Long) {
+        viewModelScope.launch {
+            budgetRepository.deleteCycle(cycleId)
         }
     }
 }

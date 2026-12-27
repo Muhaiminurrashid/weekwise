@@ -1,6 +1,7 @@
 package com.weekwise.app.data.dao
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -14,4 +15,10 @@ interface IncomeSourceDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(sources: List<IncomeSourceEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(source: IncomeSourceEntity): Long
+
+    @Delete
+    suspend fun delete(source: IncomeSourceEntity)
 }

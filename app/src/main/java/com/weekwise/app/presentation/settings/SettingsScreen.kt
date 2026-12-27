@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Backup
@@ -54,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -144,6 +146,7 @@ fun SettingsScreen(
         var income by remember { mutableStateOf(CurrencyFormatter.minorToEditableString(prefs.defaultWeeklyIncomeMinor)) }
         var savings by remember { mutableStateOf(CurrencyFormatter.minorToEditableString(prefs.defaultSavingsMinor)) }
         var startDay by remember { mutableStateOf(prefs.cycleStartDay) }
+        var durationText by remember { mutableStateOf(prefs.defaultCycleDurationDays.toString()) }
         AlertDialog(
             onDismissRequest = { showBudgetDefaultsDialog = false },
             title = { Text("Default Weekly Budget") },
@@ -161,6 +164,14 @@ fun SettingsScreen(
                         label = "Default Savings Allocation",
                         currencySymbol = CurrencyFormatter.symbolFor(prefs.currencyCode)
                     )
+                    OutlinedTextField(
+                        value = durationText,
+                        onValueChange = { durationText = it.filter { ch -> ch.isDigit() } },
+                        label = { Text("Default Cycle Duration (days)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         DayOfWeek.entries.forEach { d ->
                             FilterChip(
@@ -174,7 +185,8 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.updateBudgetDefaults(income, savings, startDay, prefs.defaultCycleDurationDays)
+                    val days = durationText.toIntOrNull() ?: prefs.defaultCycleDurationDays
+                    viewModel.updateBudgetDefaults(income, savings, startDay, days)
                     showBudgetDefaultsDialog = false
                 }) { Text("Save") }
             },
@@ -316,6 +328,48 @@ fun SettingsScreen(
                                     }
                                 }
                             )
+                        }
+                        if (prefs.notificationsEnabled) {
+                            HorizontalDivider(color = extra.cardBorder)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Daily Check-in Reminder", style = MaterialTheme.typography.bodySmall)
+                                Switch(
+                                    checked = prefs.dailyReminderEnabled,
+                                    onCheckedChange = { daily ->
+                                        viewModel.updateNotifications(true, daily, prefs.spendingWarningEnabled, prefs.weeklyReportEnabled)
+                                    }
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Overspending Alerts", style = MaterialTheme.typography.bodySmall)
+                                Switch(
+                                    checked = prefs.spendingWarningEnabled,
+                                    onCheckedChange = { warning ->
+                                        viewModel.updateNotifications(true, prefs.dailyReminderEnabled, warning, prefs.weeklyReportEnabled)
+                                    }
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Weekly Report Summary", style = MaterialTheme.typography.bodySmall)
+                                Switch(
+                                    checked = prefs.weeklyReportEnabled,
+                                    onCheckedChange = { weekly ->
+                                        viewModel.updateNotifications(true, prefs.dailyReminderEnabled, prefs.spendingWarningEnabled, weekly)
+                                    }
+                                )
+                            }
                         }
                     }
                 }
