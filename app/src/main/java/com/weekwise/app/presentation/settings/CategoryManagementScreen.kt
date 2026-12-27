@@ -90,7 +90,6 @@ fun CategoryManagementScreen(
 ) {
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val incomeSources by viewModel.incomeSources.collectAsStateWithLifecycle()
-    val statusMsg by viewModel.statusMessage.collectAsStateWithLifecycle()
     val extra = LocalExtraColors.current
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -129,10 +128,9 @@ fun CategoryManagementScreen(
         )
     }
 
-    LaunchedEffect(statusMsg) {
-        if (statusMsg != null) {
-            snackbarHostState.showSnackbar(statusMsg!!)
-            viewModel.clearStatusMessage()
+    LaunchedEffect(viewModel) {
+        viewModel.statusMessages.collect { msg ->
+            snackbarHostState.showSnackbar(msg)
         }
     }
 

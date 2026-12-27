@@ -12,11 +12,13 @@ import com.weekwise.app.data.preferences.UserPreferencesDataStore
 import com.weekwise.app.data.repository.BudgetRepository
 import com.weekwise.app.data.repository.SavingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -68,7 +70,8 @@ class SavingsViewModel @Inject constructor(
             recentTransactions = txs.take(20),
             currencyCode = prefs.currencyCode
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SavingsUiState())
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SavingsUiState())
 
     private val _txForm = MutableStateFlow(SavingsTxFormState())
     val txForm: StateFlow<SavingsTxFormState> = _txForm.asStateFlow()

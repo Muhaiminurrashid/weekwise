@@ -86,23 +86,25 @@ fun HomeDashboardScreen(
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val editSavingsDialog by viewModel.editSavingsDialog.collectAsStateWithLifecycle()
+    val editCycleDialog by viewModel.editCycleDialog.collectAsStateWithLifecycle()
     val extra = LocalExtraColors.current
 
     val activeMetrics = state.metrics
     LaunchedEffect(activeMetrics == null) {
         if (activeMetrics == null) {
-            if (state.editSavingsDialog.isOpen) viewModel.dismissEditSavingsDialog()
-            if (state.editCycleDialog.isOpen) viewModel.dismissEditCycleDialog()
+            if (editSavingsDialog.isOpen) viewModel.dismissEditSavingsDialog()
+            if (editCycleDialog.isOpen) viewModel.dismissEditCycleDialog()
         }
     }
 
-    if (state.editSavingsDialog.isOpen && activeMetrics != null) {
+    if (editSavingsDialog.isOpen && activeMetrics != null) {
         EditCycleSavingsDialog(
             currentSavingsMinor = activeMetrics.plannedSavingsMinor,
             totalIncomeMinor = activeMetrics.totalIncomeMinor,
             currencyCode = state.preferences.currencyCode,
-            isSaving = state.editSavingsDialog.isSaving,
-            serverError = state.editSavingsDialog.errorMessage,
+            isSaving = editSavingsDialog.isSaving,
+            serverError = editSavingsDialog.errorMessage,
             onClearServerError = viewModel::clearEditSavingsError,
             onDismiss = viewModel::dismissEditSavingsDialog,
             onSave = { amountText ->
@@ -111,12 +113,12 @@ fun HomeDashboardScreen(
         )
     }
 
-    if (state.editCycleDialog.isOpen && activeMetrics != null) {
+    if (editCycleDialog.isOpen && activeMetrics != null) {
         EditBudgetCycleDialog(
             cycle = activeMetrics.cycle,
             currencyCode = state.preferences.currencyCode,
-            isSaving = state.editCycleDialog.isSaving,
-            serverError = state.editCycleDialog.errorMessage,
+            isSaving = editCycleDialog.isSaving,
+            serverError = editCycleDialog.errorMessage,
             onClearServerError = viewModel::clearEditCycleError,
             onDismiss = viewModel::dismissEditCycleDialog,
             onSave = { start, end, income, savings, carry, status ->

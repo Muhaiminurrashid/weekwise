@@ -20,12 +20,18 @@ import com.weekwise.app.domain.calculation.FinancialCalculator
 import com.weekwise.app.domain.usecase.RecordExpenseUseCase
 import com.weekwise.app.domain.usecase.RecordIncomeUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -42,6 +48,8 @@ data class TransactionHistoryFilter(
 data class TransactionHistoryUiState(
     val transactions: List<TransactionWithCategory> = emptyList(),
     val groupedByDate: Map<Long, List<TransactionWithCategory>> = emptyMap(),
+    val filteredExpenseMinor: Long = 0L,
+    val filteredIncomeMinor: Long = 0L,
     val categories: List<CategoryEntity> = emptyList(),
     val filter: TransactionHistoryFilter = TransactionHistoryFilter(),
     val currencyCode: String = "BDT"
@@ -78,6 +86,7 @@ data class IncomeFormState(
     val errorMessage: String? = null
 )
 
+@OptIn(FlowPreview::class)
 @HiltViewModel
 class TransactionsViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
@@ -91,10 +100,13 @@ class TransactionsViewModel @Inject constructor(
 
     private val _filter = MutableStateFlow(TransactionHistoryFilter())
 
+    private val debouncedFilter = _filter
+        .debounce { filter -> if (filter.searchQuery.isNotBlank()) 150L else 0L }
+
     val historyUiState: StateFlow<TransactionHistoryUiState> = combine(
         transactionRepository.observeAll(),
         categoryRepository.observeAllCategories(),
-        _filter,
+        debouncedFilter,
         preferencesDataStore.preferences
     ) { allTxs, categories, filter, prefs ->
         val filtered = allTxs.filter { item ->
@@ -109,14 +121,23 @@ class TransactionsViewModel @Inject constructor(
             val matchesEnd = filter.endDateEpochDay == null || tx.transactionDateEpochDay <= filter.endDateEpochDay
             matchesQuery && matchesType && matchesCat && matchesStart && matchesEnd
         }
+        var exp = 0L
+        var inc = 0L
+        filtered.forEach { item ->
+            if (item.transaction.type == TransactionType.EXPENSE) exp += item.transaction.amountMinor
+            else inc += item.transaction.amountMinor
+        }
         TransactionHistoryUiState(
             transactions = filtered,
             groupedByDate = filtered.groupBy { it.transaction.transactionDateEpochDay },
+            filteredExpenseMinor = exp,
+            filteredIncomeMinor = inc,
             categories = categories,
             filter = filter,
             currencyCode = prefs.currencyCode
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TransactionHistoryUiState())
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TransactionHistoryUiState())
 
     val expenseCategories: StateFlow<List<CategoryEntity>> =
         categoryRepository.observeCategoriesByType(TransactionType.EXPENSE)
@@ -139,7 +160,8 @@ class TransactionsViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val currencyCode: StateFlow<String> = preferencesDataStore.preferences
-        .combine(MutableStateFlow(Unit)) { prefs, _ -> prefs.currencyCode }
+        .map { it.currencyCode }
+        .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "BDT")
 
     private val _expenseForm = MutableStateFlow(ExpenseFormState())

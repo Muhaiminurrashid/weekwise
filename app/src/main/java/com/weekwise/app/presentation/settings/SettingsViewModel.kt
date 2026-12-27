@@ -19,10 +19,10 @@ import com.weekwise.app.domain.model.FontStyle
 import com.weekwise.app.domain.model.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -46,19 +46,15 @@ class SettingsViewModel @Inject constructor(
     val incomeSources: StateFlow<List<IncomeSourceEntity>> = categoryRepository.observeIncomeSources()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    private val _statusMessage = MutableStateFlow<String?>(null)
-    val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
+    private val _statusMessages = Channel<String>(Channel.BUFFERED)
+    val statusMessages = _statusMessages.receiveAsFlow()
 
     private var backgroundJob: Job? = null
-
-    fun clearStatusMessage() {
-        _statusMessage.value = null
-    }
 
     fun updateProfile(name: String, currencyCode: String) {
         viewModelScope.launch {
             preferencesDataStore.updateProfile(name, currencyCode)
-            _statusMessage.value = "Profile updated"
+            _statusMessages.trySend("Profile updated")
         }
     }
 
@@ -77,7 +73,7 @@ class SettingsViewModel @Inject constructor(
                 startDay,
                 durationDays.coerceIn(1, 365)
             )
-            _statusMessage.value = "Default weekly settings saved"
+            _statusMessages.trySend("Default weekly settings saved")
         }
     }
 
@@ -118,10 +114,10 @@ class SettingsViewModel @Inject constructor(
                 preferencesDataStore.setCustomBackground(fileName, enabled = true)
             }
                 .onSuccess {
-                    _statusMessage.value = "Custom background updated"
+                    _statusMessages.trySend("Custom background updated")
                 }
                 .onFailure { err ->
-                    _statusMessage.value = err.message ?: "Could not load selected image"
+                    _statusMessages.trySend(err.message ?: "Could not load selected image")
                 }
         }
     }
@@ -143,7 +139,7 @@ class SettingsViewModel @Inject constructor(
         backgroundJob = viewModelScope.launch {
             preferencesDataStore.setCustomBackground(null, enabled = false)
             customBackgroundStorage.clearAll()
-            _statusMessage.value = "Custom background removed"
+            _statusMessages.trySend("Custom background removed")
         }
     }
 
@@ -152,7 +148,7 @@ class SettingsViewModel @Inject constructor(
         backgroundJob = viewModelScope.launch {
             preferencesDataStore.resetAppearanceDefaults()
             customBackgroundStorage.clearAll()
-            _statusMessage.value = "Appearance reset to default"
+            _statusMessages.trySend("Appearance reset to default")
         }
     }
 
@@ -218,7 +214,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             val deleted = categoryRepository.deleteCategoryIfUnused(category)
             if (!deleted) {
-                _statusMessage.value = "Cannot delete category that is in use or built-in."
+                _statusMessages.trySend("Cannot delete category that is in use or built-in.")
             }
         }
     }
@@ -242,7 +238,7 @@ class SettingsViewModel @Inject constructor(
     fun deleteIncomeSource(source: IncomeSourceEntity) {
         viewModelScope.launch {
             categoryRepository.deleteIncomeSource(source)
-                .onFailure { err -> _statusMessage.value = err.message ?: "Could not delete income source." }
+                .onFailure { err -> _statusMessages.trySend(err.message ?: "Could not delete income source.") }
         }
     }
 
@@ -256,11 +252,13 @@ class SettingsViewModel @Inject constructor(
     fun restoreBackup(json: String) {
         viewModelScope.launch {
             val result = backupRepository.restoreFromJson(json)
-            _statusMessage.value = if (result.isSuccess) {
-                "Backup restored successfully"
-            } else {
-                "Restore failed: ${result.exceptionOrNull()?.message}"
-            }
+            _statusMessages.trySend(
+                if (result.isSuccess) {
+                    "Backup restored successfully"
+                } else {
+                    "Restore failed: ${result.exceptionOrNull()?.message}"
+                }
+            )
         }
     }
 
