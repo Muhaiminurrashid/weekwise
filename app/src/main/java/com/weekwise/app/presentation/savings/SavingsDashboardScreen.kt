@@ -456,6 +456,12 @@ private fun NewSavingsGoalDialog(
 ) {
     var name by remember { mutableStateOf("") }
     var target by remember { mutableStateOf("") }
+    var attemptedSubmit by remember { mutableStateOf(false) }
+    val nameError = if (attemptedSubmit && name.isBlank()) "Enter a goal name" else null
+    val parsedTarget = CurrencyFormatter.parseToMinorUnits(target)
+    val targetError = if (attemptedSubmit && (parsedTarget == null || parsedTarget <= 0L)) {
+        "Enter a target amount greater than zero"
+    } else null
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -472,6 +478,8 @@ private fun NewSavingsGoalDialog(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Goal Name (e.g. New Laptop)") },
+                    isError = nameError != null,
+                    supportingText = nameError?.let { { Text(it) } },
                     singleLine = true,
                     shape = MaterialTheme.shapes.medium,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -483,12 +491,20 @@ private fun NewSavingsGoalDialog(
                     value = target,
                     onValueChange = { target = it },
                     label = "Target Amount",
-                    currencySymbol = currencySymbol
+                    currencySymbol = currencySymbol,
+                    isError = targetError != null,
+                    supportingText = targetError
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onCreate(name, target) }) {
+            TextButton(onClick = {
+                attemptedSubmit = true
+                val validTarget = CurrencyFormatter.parseToMinorUnits(target)
+                if (name.isNotBlank() && validTarget != null && validTarget > 0L) {
+                    onCreate(name, target)
+                }
+            }) {
                 Text("Create", fontWeight = FontWeight.SemiBold)
             }
         },
