@@ -33,6 +33,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -576,6 +577,20 @@ private fun EditCycleSavingsDialog(
                     isError = displayedError != null,
                     supportingText = displayedError
                 )
+                if (totalIncomeMinor > 0L) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(10, 20, 30).forEach { pct ->
+                            SuggestionChip(
+                                onClick = {
+                                    val targetMinor = (totalIncomeMinor * pct) / 100L
+                                    savingsText = if (targetMinor == 0L) "0" else CurrencyFormatter.minorToEditableString(targetMinor)
+                                    if (serverError != null) onClearServerError()
+                                },
+                                label = { Text("$pct%") }
+                            )
+                        }
+                    }
+                }
                 if (newSpendingBudget != null) {
                     Text(
                         text = "Remaining spending budget: ${CurrencyFormatter.format(newSpendingBudget, currencyCode)}",

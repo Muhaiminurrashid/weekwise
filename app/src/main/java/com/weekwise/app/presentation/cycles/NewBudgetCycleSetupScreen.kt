@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -58,10 +59,12 @@ import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.domain.model.RolloverOption
 import com.weekwise.app.presentation.components.AmountInputField
+import com.weekwise.app.presentation.components.AnimatedCurrencyText
 import com.weekwise.app.presentation.components.BentoCard
 import com.weekwise.app.presentation.components.BentoEyebrow
 import com.weekwise.app.presentation.components.WeekWiseDatePickerDialog
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.bentoTintedSurfaceColor
 import com.weekwise.app.presentation.theme.cardBorderColor
 import com.weekwise.app.presentation.theme.hairlineDividerColor
 import com.weekwise.app.presentation.theme.screenContainerColor
@@ -282,6 +285,44 @@ fun NewBudgetCycleSetupScreen(
                 }
             }
 
+            val parsedIncome = CurrencyFormatter.parseToMinorUnits(form.incomeText) ?: 0L
+            val parsedSavings = CurrencyFormatter.parseToMinorUnits(form.savingsText) ?: 0L
+            val previewDays = form.durationText.toIntOrNull()?.takeIf { it in 1..365 }
+            val carryForward = if (form.rolloverOption == RolloverOption.CARRY_FORWARD) form.leftoverMinor else 0L
+            val availableSpending = (parsedIncome - parsedSavings).coerceAtLeast(0L) + carryForward
+            val dailyPreviewMinor = if (previewDays != null && previewDays > 0) availableSpending / previewDays else 0L
+
+            if (parsedIncome > 0L && previewDays != null) {
+                BentoCard(
+                    containerColor = bentoTintedSurfaceColor(
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+                    ),
+                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+                    contentPadding = PaddingValues(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BentoEyebrow(
+                            text = "New Daily Budget · $previewDays Days",
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        AnimatedCurrencyText(
+                            amountMinor = dailyPreviewMinor,
+                            currencyCode = currencyCode,
+                            showDecimalsIfWhole = true,
+                            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Spending budget: ${CurrencyFormatter.format(availableSpending, currencyCode)}" +
+                                if (carryForward > 0L) " (includes ${CurrencyFormatter.format(carryForward, currencyCode)} carried forward)" else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
             if (form.errorMessage != null) {
                 Text(
                     text = form.errorMessage!!,
@@ -300,11 +341,19 @@ fun NewBudgetCycleSetupScreen(
                     .fillMaxWidth()
                     .height(46.dp)
             ) {
-                Text(
-                    text = "Start New Cycle",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
+                if (form.isSaving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                } else {
+                    Text(
+                        text = "Start New Cycle",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))

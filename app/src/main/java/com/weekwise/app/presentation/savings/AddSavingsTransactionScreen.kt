@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -34,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -104,15 +106,31 @@ fun AddSavingsTransactionScreen(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            val currentGoal = uiState.accounts.firstOrNull { it.id == accountId }
             BentoCard(
                 contentPadding = PaddingValues(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    BentoEyebrow(
-                        text = if (form.isWithdrawal) "Withdrawal" else "Deposit",
-                        dotColor = if (form.isWithdrawal) extra.danger else extra.success
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        BentoEyebrow(
+                            text = if (form.isWithdrawal) "Withdrawal" else "Deposit",
+                            dotColor = if (form.isWithdrawal) extra.danger else extra.success
+                        )
+                        if (currentGoal != null) {
+                            Text(
+                                text = "${currentGoal.name} · ${
+                                    CurrencyFormatter.format(currentGoal.currentBalanceMinor, uiState.currencyCode)
+                                }",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = !form.isWithdrawal,
@@ -124,6 +142,16 @@ fun AddSavingsTransactionScreen(
                             onClick = { viewModel.updateTxIsWithdrawal(true) },
                             label = { Text("Withdraw") }
                         )
+                        if (form.isWithdrawal && currentGoal != null && currentGoal.currentBalanceMinor > 0L) {
+                            SuggestionChip(
+                                onClick = {
+                                    viewModel.updateTxAmount(
+                                        CurrencyFormatter.minorToEditableString(currentGoal.currentBalanceMinor)
+                                    )
+                                },
+                                label = { Text("Withdraw All") }
+                            )
+                        }
                     }
 
                     AmountInputField(

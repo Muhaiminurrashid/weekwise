@@ -35,6 +35,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -131,6 +132,22 @@ fun InitialBudgetSetupScreen(
                         label = "Preferred Savings Allocation",
                         currencySymbol = symbol
                     )
+                    val parsedIncome = CurrencyFormatter.parseToMinorUnits(state.weeklyIncomeText) ?: 0L
+                    if (parsedIncome > 0L) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(10, 20, 30).forEach { pct ->
+                                SuggestionChip(
+                                    onClick = {
+                                        val targetMinor = (parsedIncome * pct) / 100L
+                                        viewModel.updateSavingsTarget(
+                                            if (targetMinor == 0L) "0" else CurrencyFormatter.minorToEditableString(targetMinor)
+                                        )
+                                    },
+                                    label = { Text("$pct%") }
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

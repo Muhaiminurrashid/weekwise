@@ -127,23 +127,43 @@ fun EditBudgetCycleDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = { pickingStartDate = true },
-                        shape = MaterialTheme.shapes.medium,
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.size(4.dp))
-                        Text(DateUtils.formatShortDate(startEpochDay), maxLines = 1)
+                        Text(
+                            text = "Start",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = { pickingStartDate = true },
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.size(4.dp))
+                            Text(DateUtils.formatShortDate(startEpochDay), maxLines = 1)
+                        }
                     }
-                    OutlinedButton(
-                        onClick = { pickingEndDate = true },
-                        shape = MaterialTheme.shapes.medium,
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.size(4.dp))
-                        Text(DateUtils.formatShortDate(endEpochDay), maxLines = 1)
+                        Text(
+                            text = "End",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = { pickingEndDate = true },
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.size(4.dp))
+                            Text(DateUtils.formatShortDate(endEpochDay), maxLines = 1)
+                        }
                     }
                 }
                 Text(
