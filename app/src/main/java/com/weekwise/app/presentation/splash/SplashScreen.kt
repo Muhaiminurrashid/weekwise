@@ -65,7 +65,7 @@ fun SplashScreen(
 
     LaunchedEffect(onboardingCompleted) {
         if (onboardingCompleted != null) {
-            delay(450)
+            delay(140)
             if (onboardingCompleted == true) {
                 onNavigateToHome()
             } else {
