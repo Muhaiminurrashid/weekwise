@@ -66,7 +66,7 @@ class WeekWiseDatabaseTest {
             CustomBackgroundStorage(context),
             ReminderScheduler(context)
         )
-        recordExpenseUseCase = RecordExpenseUseCase(db.budgetCycleDao(), db.transactionDao())
+        recordExpenseUseCase = RecordExpenseUseCase(db, db.budgetCycleDao(), db.transactionDao(), db.categoryDao())
         recordIncomeUseCase = RecordIncomeUseCase(db, db.budgetCycleDao(), db.transactionDao(), db.savingsDao())
         cycleRolloverUseCase = CycleRolloverUseCase(db, db.budgetCycleDao(), db.transactionDao(), db.savingsDao())
     }
@@ -1210,5 +1210,58 @@ class WeekWiseDatabaseTest {
         val result = backupRepository.restoreFromJson(badJson)
         assertThat(result.isFailure).isTrue()
         assertThat(budgetRepository.getActiveCycle()?.totalIncomeMinor).isEqualTo(120_000L)
+    }
+
+    @Test
+    fun `updateCycleSavingsAllocation rejects reducing spending budget below extra spending income`() = runTest {
+        seedDefaults()
+        val cycleId = budgetRepository.createInitialCycle(100L, 7, 100_000L, 20_000L)
+        val incomeCatId = db.categoryDao().getAll().last().id
+
+        recordIncomeUseCase(
+            cycleId = cycleId,
+            amountMinor = 30_000L,
+            categoryId = incomeCatId,
+            sourceName = "Bonus",
+            description = "",
+            dateEpochDay = 101L,
+            allocation = IncomeAllocation.SPENDING
+        ).getOrThrow()
+
+        // Total income is 130_000, extra spending is 30_000. Setting savings to 110_000 leaves only 20_000 < 30_000.
+        val result = budgetRepository.updateCycleSavingsAllocation(cycleId, 110_000L)
+        assertThat(result.isFailure).isTrue()
+    }
+
+    @Test
+    fun `recordExpenseUseCase rejects income category and rejects deleting income entry`() = runTest {
+        seedDefaults()
+        val cycleId = budgetRepository.createInitialCycle(100L, 7, 100_000L, 20_000L)
+        val incomeCatId = db.categoryDao().getAll().last { it.type == TransactionType.INCOME }.id
+
+        val badExpense = recordExpenseUseCase.saveExpense(
+            cycleId = cycleId,
+            amountMinor = 5_000L,
+            categoryId = incomeCatId,
+            title = "Wrong cat",
+            description = "",
+            dateEpochDay = 101L,
+            paymentMethod = "Cash",
+            notes = ""
+        )
+        assertThat(badExpense.isFailure).isTrue()
+
+        val incomeId = recordIncomeUseCase(
+            cycleId = cycleId,
+            amountMinor = 10_000L,
+            categoryId = incomeCatId,
+            sourceName = "Gift",
+            description = "",
+            dateEpochDay = 101L,
+            allocation = IncomeAllocation.SPENDING
+        ).getOrThrow()
+
+        assertThat(recordExpenseUseCase.deleteExpense(incomeId).isFailure).isTrue()
+        assertThat(db.transactionDao().getById(incomeId)).isNotNull()
     }
 }

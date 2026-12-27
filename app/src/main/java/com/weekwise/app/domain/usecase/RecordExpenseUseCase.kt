@@ -1,8 +1,11 @@
 package com.weekwise.app.domain.usecase
 
+import androidx.room.withTransaction
 import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.data.dao.BudgetCycleDao
+import com.weekwise.app.data.dao.CategoryDao
 import com.weekwise.app.data.dao.TransactionDao
+import com.weekwise.app.data.database.WeekWiseDatabase
 import com.weekwise.app.data.entity.TransactionEntity
 import com.weekwise.app.data.entity.TransactionType
 import javax.inject.Inject
@@ -10,8 +13,10 @@ import javax.inject.Singleton
 
 @Singleton
 class RecordExpenseUseCase @Inject constructor(
+    private val database: WeekWiseDatabase,
     private val budgetCycleDao: BudgetCycleDao,
-    private val transactionDao: TransactionDao
+    private val transactionDao: TransactionDao,
+    private val categoryDao: CategoryDao
 ) {
     suspend fun saveExpense(
         existingTransactionId: Long? = null,
@@ -23,17 +28,25 @@ class RecordExpenseUseCase @Inject constructor(
         dateEpochDay: Long,
         paymentMethod: String,
         notes: String
-    ): Result<Long> {
+    ): Result<Long> = database.withTransaction {
         if (amountMinor <= 0L) {
-            return Result.failure(IllegalArgumentException("Expense amount must be greater than zero"))
+            return@withTransaction Result.failure(IllegalArgumentException("Expense amount must be greater than zero"))
         }
         val cycle = budgetCycleDao.getCycleById(cycleId)
-            ?: return Result.failure(IllegalStateException("Budget cycle not found"))
+            ?: return@withTransaction Result.failure(IllegalStateException("Budget cycle not found"))
+        val category = categoryDao.getById(categoryId)
+            ?: return@withTransaction Result.failure(IllegalArgumentException("Expense category not found"))
+        if (category.type != TransactionType.EXPENSE) {
+            return@withTransaction Result.failure(IllegalArgumentException("Selected category is not an expense category"))
+        }
 
         val now = DateUtils.nowEpochMs()
         if (existingTransactionId != null && existingTransactionId > 0L) {
             val existing = transactionDao.getById(existingTransactionId)
-                ?: return Result.failure(IllegalStateException("Transaction not found"))
+                ?: return@withTransaction Result.failure(IllegalStateException("Transaction not found"))
+            if (existing.type != TransactionType.EXPENSE) {
+                return@withTransaction Result.failure(IllegalStateException("Transaction is not an expense entry"))
+            }
             transactionDao.update(
                 existing.copy(
                     budgetCycleId = cycle.id,
@@ -47,7 +60,7 @@ class RecordExpenseUseCase @Inject constructor(
                     updatedAtEpochMs = now
                 )
             )
-            return Result.success(existingTransactionId)
+            return@withTransaction Result.success(existingTransactionId)
         }
 
         val id = transactionDao.insert(
@@ -65,10 +78,16 @@ class RecordExpenseUseCase @Inject constructor(
                 updatedAtEpochMs = now
             )
         )
-        return Result.success(id)
+        Result.success(id)
     }
 
-    suspend fun deleteExpense(transactionId: Long) {
+    suspend fun deleteExpense(transactionId: Long): Result<Unit> = database.withTransaction {
+        val existing = transactionDao.getById(transactionId)
+            ?: return@withTransaction Result.failure(IllegalStateException("Transaction not found"))
+        if (existing.type != TransactionType.EXPENSE) {
+            return@withTransaction Result.failure(IllegalStateException("Transaction is not an expense entry"))
+        }
         transactionDao.deleteById(transactionId)
+        Result.success(Unit)
     }
 }

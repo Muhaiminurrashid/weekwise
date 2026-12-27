@@ -69,7 +69,11 @@ object FinancialCalculator {
             else -> remainingSpendingBudgetMinor / remainingDays
         }
 
-        val todaySuggestedSpendingMinor = if (remainingDays <= 0 || remainingSpendingBudgetMinor <= 0L) {
+        val todaySuggestedSpendingMinor = if (
+            todayEpochDay < cycle.startDateEpochDay ||
+            remainingDays <= 0 ||
+            remainingSpendingBudgetMinor <= 0L
+        ) {
             0L
         } else {
             // Remaining budget excluding today's spending? Or how much of today's allowance remains:
@@ -104,7 +108,11 @@ object FinancialCalculator {
             totalExpensesMinor / elapsedDays
         }
 
-        val projectedWeeklySpendingMinor = averageDailySpendingMinor * totalDays
+        val projectedWeeklySpendingMinor = if (elapsedDays <= 0) {
+            0L
+        } else {
+            (totalExpensesMinor * totalDays) / elapsedDays
+        }
 
         val (health, advice) = evaluateBudgetHealth(
             totalAvailableBudget = totalAvailableSpendingBudgetMinor,
@@ -184,7 +192,7 @@ object FinancialCalculator {
                 BudgetHealth.OVERSPENDING to
                     "You spent $pctRounded% of your weekly budget in $elapsedDays day(s). Consider slowing down."
             }
-            paceDelta > 8.0 || (initialDailyBudget > 0L && recommendedDailyBudget < (initialDailyBudget * 0.70)) -> {
+            paceDelta > 8.0 || (initialDailyBudget > 0L && (recommendedDailyBudget * 100L) < (initialDailyBudget * 70L)) -> {
                 val dailyFormatted = CurrencyFormatter.format(recommendedDailyBudget, currencyCode)
                 BudgetHealth.WARNING to
                     "Spending is slightly ahead of pace. Keep daily spending near $dailyFormatted to finish on track."
@@ -207,8 +215,10 @@ object FinancialCalculator {
             .mapValues { (_, list) -> list.sumOf { it.transaction.amountMinor } }
 
         val result = mutableListOf<DailySpendingPoint>()
+        val maxSpanDays = 366L
+        val clampedEnd = min(cycle.endDateEpochDay, cycle.startDateEpochDay + maxSpanDays - 1L)
         var day = cycle.startDateEpochDay
-        while (day <= cycle.endDateEpochDay) {
+        while (day <= clampedEnd) {
             result.add(
                 DailySpendingPoint(
                     epochDay = day,
