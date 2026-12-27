@@ -29,9 +29,11 @@ import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -64,6 +66,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.weekwise.app.BuildConfig
 import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.presentation.components.AmountInputField
@@ -105,6 +108,30 @@ fun SettingsScreen(
             warning = prefs.spendingWarningEnabled,
             weekly = prefs.weeklyReportEnabled
         )
+    }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportBackupToUri(context.contentResolver, uri)
+        }
+    }
+
+    val exportCsvLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportCsvToUri(context.contentResolver, uri)
+        }
+    }
+
+    val restoreBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.restoreBackupFromUri(context.contentResolver, uri)
+        }
     }
 
     LaunchedEffect(viewModel) {
@@ -437,18 +464,20 @@ fun SettingsScreen(
                     ) {
                         SettingsActionRow(
                             title = "Export Data Backup",
-                            subtitle = "Share your local data as JSON",
+                            subtitle = "Save a local JSON backup file",
                             icon = Icons.Rounded.Backup,
-                            onClick = {
-                                viewModel.exportBackup { json ->
-                                    val intent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/json"
-                                        putExtra(Intent.EXTRA_SUBJECT, "WeekWise Backup")
-                                        putExtra(Intent.EXTRA_TEXT, json)
-                                    }
-                                    context.startActivity(Intent.createChooser(intent, "Export WeekWise Backup"))
-                                }
-                            }
+                            onClick = { exportBackupLauncher.launch("weekwise-backup.json") }
+                        )
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = hairlineDividerColor(),
+                            modifier = Modifier.padding(horizontal = 14.dp)
+                        )
+                        SettingsActionRow(
+                            title = "Export Transactions CSV",
+                            subtitle = "Save all transactions as a spreadsheet",
+                            icon = Icons.Rounded.TableChart,
+                            onClick = { exportCsvLauncher.launch("weekwise-transactions.csv") }
                         )
                         HorizontalDivider(
                             thickness = 0.5.dp,
@@ -457,9 +486,9 @@ fun SettingsScreen(
                         )
                         SettingsActionRow(
                             title = "Restore Data Backup",
-                            subtitle = "Import from JSON backup",
+                            subtitle = "Import from a JSON backup file",
                             icon = Icons.Rounded.Restore,
-                            onClick = { showRestoreDialog = true }
+                            onClick = { restoreBackupLauncher.launch(arrayOf("application/json", "text/plain")) }
                         )
                         HorizontalDivider(
                             thickness = 0.5.dp,
@@ -473,6 +502,44 @@ fun SettingsScreen(
                             isDestructive = true,
                             onClick = { showResetConfirm = true }
                         )
+                    }
+                }
+            }
+
+            item(key = "about_section") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BentoEyebrow(
+                        text = "About",
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                    BentoCard(
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            SquircleIconBadge(
+                                icon = Icons.Rounded.Info,
+                                tint = MaterialTheme.colorScheme.primary,
+                                size = 32.dp,
+                                iconSize = 16.dp
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "WeekWise",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Version ${BuildConfig.VERSION_NAME} · Offline-first weekly budget manager",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
             }

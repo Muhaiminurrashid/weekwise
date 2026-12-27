@@ -1,5 +1,6 @@
 package com.weekwise.app.presentation.settings
 
+import android.content.ContentResolver
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -18,6 +19,7 @@ import com.weekwise.app.domain.model.CornerStyle
 import com.weekwise.app.domain.model.FontStyle
 import com.weekwise.app.domain.model.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import javax.inject.Inject
 
@@ -64,8 +67,16 @@ class SettingsViewModel @Inject constructor(
         startDay: DayOfWeek,
         durationDays: Int
     ) {
-        val incomeMinor = CurrencyFormatter.parseToMinorUnits(incomeText) ?: return
-        val savingsMinor = CurrencyFormatter.parseToMinorUnits(savingsText) ?: 0L
+        val incomeMinor = CurrencyFormatter.parseToMinorUnits(incomeText)
+        if (incomeMinor == null || incomeMinor <= 0L) {
+            _statusMessages.trySend("Enter a valid default weekly income greater than zero.")
+            return
+        }
+        val savingsMinor = if (savingsText.isBlank()) 0L else CurrencyFormatter.parseToMinorUnits(savingsText)
+        if (savingsMinor == null || savingsMinor < 0L || savingsMinor > incomeMinor) {
+            _statusMessages.trySend("Default savings must be between 0 and default income.")
+            return
+        }
         viewModelScope.launch {
             preferencesDataStore.updateBudgetDefaults(
                 incomeMinor,
@@ -239,6 +250,59 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             categoryRepository.deleteIncomeSource(source)
                 .onFailure { err -> _statusMessages.trySend(err.message ?: "Could not delete income source.") }
+        }
+    }
+
+    fun exportBackupToUri(contentResolver: ContentResolver, uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                val json = backupRepository.exportJson()
+                withContext(Dispatchers.IO) {
+                    contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(json.toByteArray(Charsets.UTF_8))
+                        out.flush()
+                    } ?: error("Could not open destination file.")
+                }
+            }.onSuccess {
+                _statusMessages.trySend("Backup saved")
+            }.onFailure { err ->
+                _statusMessages.trySend("Export failed: ${err.message}")
+            }
+        }
+    }
+
+    fun exportCsvToUri(contentResolver: ContentResolver, uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                val csv = backupRepository.exportTransactionsCsv()
+                withContext(Dispatchers.IO) {
+                    contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(csv.toByteArray(Charsets.UTF_8))
+                        out.flush()
+                    } ?: error("Could not open destination file.")
+                }
+            }.onSuccess {
+                _statusMessages.trySend("CSV exported")
+            }.onFailure { err ->
+                _statusMessages.trySend("CSV export failed: ${err.message}")
+            }
+        }
+    }
+
+    fun restoreBackupFromUri(contentResolver: ContentResolver, uri: Uri) {
+        viewModelScope.launch {
+            val readResult = runCatching {
+                withContext(Dispatchers.IO) {
+                    contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                        it.readText()
+                    } ?: error("Could not read selected file.")
+                }
+            }
+            readResult.onSuccess { json ->
+                restoreBackup(json)
+            }.onFailure { err ->
+                _statusMessages.trySend("Restore failed: ${err.message}")
+            }
         }
     }
 

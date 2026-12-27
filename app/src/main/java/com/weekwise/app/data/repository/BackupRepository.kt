@@ -1,6 +1,7 @@
 package com.weekwise.app.data.repository
 
 import androidx.room.withTransaction
+import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.data.dao.BudgetCycleDao
 import com.weekwise.app.data.dao.CategoryDao
@@ -185,6 +186,40 @@ class BackupRepository @Inject constructor(
         root.put("incomeSources", incomeSourcesArr)
 
         root.toString(2)
+    }
+
+    suspend fun exportTransactionsCsv(): String = withContext(Dispatchers.IO) {
+        val snapshot = database.withTransaction {
+            val categoriesById = categoryDao.getAll().associateBy { it.id }
+            val txs = transactionDao.getAllRaw()
+            txs to categoriesById
+        }
+        val (txs, categoriesById) = snapshot
+        buildString {
+            appendLine("Date,Type,Category,Title,Amount,PaymentMethod,Allocation,Notes")
+            txs.forEach { tx ->
+                val date = DateUtils.formatShortDate(tx.transactionDateEpochDay)
+                val catName = categoriesById[tx.categoryId]?.name ?: "Uncategorized"
+                val amount = CurrencyFormatter.minorToEditableString(tx.amountMinor).ifEmpty { "0" }
+                append(csvCell(date)).append(',')
+                append(csvCell(tx.type.name)).append(',')
+                append(csvCell(catName)).append(',')
+                append(csvCell(tx.title)).append(',')
+                append(csvCell(amount)).append(',')
+                append(csvCell(tx.paymentMethod)).append(',')
+                append(csvCell(tx.incomeAllocation?.name ?: "")).append(',')
+                appendLine(csvCell(tx.notes))
+            }
+        }
+    }
+
+    private fun csvCell(value: String): String {
+        val escaped = value.replace("\"", "\"\"")
+        return if (escaped.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) {
+            "\"$escaped\""
+        } else {
+            escaped
+        }
     }
 
     suspend fun restoreFromJson(jsonString: String): Result<Unit> = runCatching {
