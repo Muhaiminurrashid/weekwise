@@ -25,6 +25,9 @@ interface IncomeSourceDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(source: IncomeSourceEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAllReplace(sources: List<IncomeSourceEntity>)
+
     @Delete
     suspend fun delete(source: IncomeSourceEntity)
 

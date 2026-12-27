@@ -19,9 +19,19 @@ import com.weekwise.app.data.entity.SavingsTransactionEntity
 import com.weekwise.app.data.entity.SavingsTransactionType
 import com.weekwise.app.data.entity.TransactionEntity
 import com.weekwise.app.data.entity.TransactionType
+import com.weekwise.app.data.notifications.ReminderScheduler
+import com.weekwise.app.data.preferences.CustomBackgroundStorage
 import com.weekwise.app.data.preferences.UserPreferencesDataStore
+import com.weekwise.app.domain.model.AppThemePalette
+import com.weekwise.app.domain.model.CornerStyle
+import com.weekwise.app.domain.model.FontStyle
+import com.weekwise.app.domain.model.ThemeMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.DayOfWeek
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,15 +43,46 @@ class BackupRepository @Inject constructor(
     private val categoryDao: CategoryDao,
     private val savingsDao: SavingsDao,
     private val incomeSourceDao: IncomeSourceDao,
-    private val preferencesDataStore: UserPreferencesDataStore
+    private val preferencesDataStore: UserPreferencesDataStore,
+    private val customBackgroundStorage: CustomBackgroundStorage,
+    private val reminderScheduler: ReminderScheduler
 ) {
-    suspend fun exportJson(): String {
+    suspend fun exportJson(): String = withContext(Dispatchers.IO) {
+        val snapshot = database.withTransaction {
+            ExportSnapshot(
+                categories = categoryDao.getAll(),
+                cycles = budgetCycleDao.getAllCycles(),
+                transactions = transactionDao.getAllRaw(),
+                savingsAccounts = savingsDao.getAllAccounts(),
+                savingsTransactions = savingsDao.getAllTransactions(),
+                incomeSources = incomeSourceDao.getAll()
+            )
+        }
+        val prefs = preferencesDataStore.preferences.first()
+
         val root = JSONObject()
-        root.put("version", 2)
+        root.put("version", 3)
         root.put("exportedAtEpochMs", DateUtils.nowEpochMs())
 
+        root.put(
+            "preferences",
+            JSONObject().apply {
+                put("userName", prefs.userName)
+                put("currencyCode", prefs.currencyCode)
+                put("themeMode", prefs.themeMode.name)
+                put("themePalette", prefs.themePalette.name)
+                put("useAmoledBlack", prefs.useAmoledBlack)
+                put("cornerStyle", prefs.cornerStyle.name)
+                put("fontStyle", prefs.fontStyle.name)
+                put("cycleStartDay", prefs.cycleStartDay.name)
+                put("defaultCycleDurationDays", prefs.defaultCycleDurationDays)
+                put("defaultWeeklyIncomeMinor", prefs.defaultWeeklyIncomeMinor)
+                put("defaultSavingsMinor", prefs.defaultSavingsMinor)
+            }
+        )
+
         val categoriesArr = JSONArray()
-        categoryDao.getAll().forEach { c ->
+        snapshot.categories.forEach { c ->
             categoriesArr.put(
                 JSONObject().apply {
                     put("id", c.id)
@@ -56,7 +97,7 @@ class BackupRepository @Inject constructor(
         root.put("categories", categoriesArr)
 
         val cyclesArr = JSONArray()
-        budgetCycleDao.getAllCycles().forEach { cy ->
+        snapshot.cycles.forEach { cy ->
             cyclesArr.put(
                 JSONObject().apply {
                     put("id", cy.id)
@@ -75,7 +116,7 @@ class BackupRepository @Inject constructor(
         root.put("budgetCycles", cyclesArr)
 
         val txArr = JSONArray()
-        transactionDao.getAllRaw().forEach { tx ->
+        snapshot.transactions.forEach { tx ->
             txArr.put(
                 JSONObject().apply {
                     put("id", tx.id)
@@ -99,7 +140,7 @@ class BackupRepository @Inject constructor(
         root.put("transactions", txArr)
 
         val savingsArr = JSONArray()
-        savingsDao.getAllAccounts().forEach { sa ->
+        snapshot.savingsAccounts.forEach { sa ->
             savingsArr.put(
                 JSONObject().apply {
                     put("id", sa.id)
@@ -113,7 +154,7 @@ class BackupRepository @Inject constructor(
         root.put("savingsAccounts", savingsArr)
 
         val savingsTxArr = JSONArray()
-        savingsDao.getAllTransactions().forEach { st ->
+        snapshot.savingsTransactions.forEach { st ->
             savingsTxArr.put(
                 JSONObject().apply {
                     put("id", st.id)
@@ -131,7 +172,7 @@ class BackupRepository @Inject constructor(
         root.put("savingsTransactions", savingsTxArr)
 
         val incomeSourcesArr = JSONArray()
-        incomeSourceDao.getAll().forEach { src ->
+        snapshot.incomeSources.forEach { src ->
             incomeSourcesArr.put(
                 JSONObject().apply {
                     put("id", src.id)
@@ -143,64 +184,69 @@ class BackupRepository @Inject constructor(
         }
         root.put("incomeSources", incomeSourcesArr)
 
-        return root.toString(2)
+        root.toString(2)
     }
 
     suspend fun restoreFromJson(jsonString: String): Result<Unit> = runCatching {
-        val root = JSONObject(jsonString)
-        database.withTransaction {
-            transactionDao.deleteAll()
-            savingsDao.deleteAllTransactions()
-            savingsDao.deleteAllAccounts()
-            budgetCycleDao.deleteAll()
-            categoryDao.deleteCustomCategories()
-            incomeSourceDao.deleteAll()
+        val parsed = withContext(Dispatchers.Default) {
+            val root = JSONObject(jsonString)
 
+            val categories = mutableListOf<CategoryEntity>()
             val categoriesArr = root.optJSONArray("categories")
             if (categoriesArr != null) {
                 for (i in 0 until categoriesArr.length()) {
                     val obj = categoriesArr.getJSONObject(i)
-                    categoryDao.insert(
+                    categories.add(
                         CategoryEntity(
                             id = obj.getLong("id"),
                             name = obj.getString("name"),
                             iconKey = obj.getString("iconKey"),
                             colorHex = obj.getString("colorHex"),
-                            type = TransactionType.valueOf(obj.getString("type")),
+                            type = parseEnum<TransactionType>(obj.getString("type"), "category.type"),
                             isCustom = obj.optBoolean("isCustom", false)
                         )
                     )
                 }
             }
 
+            val cycles = mutableListOf<BudgetCycleEntity>()
             val cyclesArr = root.getJSONArray("budgetCycles")
             for (i in 0 until cyclesArr.length()) {
                 val obj = cyclesArr.getJSONObject(i)
-                budgetCycleDao.insert(
+                val startDay = obj.getLong("startDateEpochDay")
+                val endDay = obj.getLong("endDateEpochDay")
+                require(endDay >= startDay) { "Invalid cycle dates in backup" }
+                val totalIncome = obj.getLong("totalIncomeMinor")
+                val savingsAlloc = obj.getLong("savingsAllocationMinor")
+                require(totalIncome >= 0L && savingsAlloc >= 0L) { "Negative cycle amounts in backup" }
+                cycles.add(
                     BudgetCycleEntity(
                         id = obj.getLong("id"),
-                        startDateEpochDay = obj.getLong("startDateEpochDay"),
-                        endDateEpochDay = obj.getLong("endDateEpochDay"),
-                        totalIncomeMinor = obj.getLong("totalIncomeMinor"),
-                        savingsAllocationMinor = obj.getLong("savingsAllocationMinor"),
+                        startDateEpochDay = startDay,
+                        endDateEpochDay = endDay,
+                        totalIncomeMinor = totalIncome,
+                        savingsAllocationMinor = savingsAlloc,
                         initialSpendingBudgetMinor = obj.getLong("initialSpendingBudgetMinor"),
                         carryForwardMinor = obj.optLong("carryForwardMinor", 0L),
                         extraBudgetAllocationMinor = obj.optLong("extraBudgetAllocationMinor", 0L),
-                        status = CycleStatus.valueOf(obj.getString("status")),
+                        status = parseEnum<CycleStatus>(obj.getString("status"), "cycle.status"),
                         createdAtEpochMs = obj.getLong("createdAtEpochMs")
                     )
                 )
             }
 
+            val transactions = mutableListOf<TransactionEntity>()
             val txArr = root.getJSONArray("transactions")
             for (i in 0 until txArr.length()) {
                 val obj = txArr.getJSONObject(i)
-                transactionDao.insert(
+                val amount = obj.getLong("amountMinor")
+                require(amount >= 0L) { "Negative transaction amount in backup" }
+                transactions.add(
                     TransactionEntity(
                         id = obj.getLong("id"),
                         budgetCycleId = obj.getLong("budgetCycleId"),
-                        amountMinor = obj.getLong("amountMinor"),
-                        type = TransactionType.valueOf(obj.getString("type")),
+                        amountMinor = amount,
+                        type = parseEnum<TransactionType>(obj.getString("type"), "transaction.type"),
                         categoryId = obj.getLong("categoryId"),
                         title = obj.getString("title"),
                         description = obj.optString("description", ""),
@@ -208,7 +254,7 @@ class BackupRepository @Inject constructor(
                         paymentMethod = obj.optString("paymentMethod", ""),
                         notes = obj.optString("notes", ""),
                         incomeAllocation = if (obj.isNull("incomeAllocation")) null
-                        else IncomeAllocation.valueOf(obj.getString("incomeAllocation")),
+                        else parseEnum<IncomeAllocation>(obj.getString("incomeAllocation"), "transaction.incomeAllocation"),
                         incomeSavingsMinor = obj.optLong("incomeSavingsMinor", 0L),
                         targetSavingsAccountId = if (obj.isNull("targetSavingsAccountId")) null
                         else obj.getLong("targetSavingsAccountId"),
@@ -218,29 +264,33 @@ class BackupRepository @Inject constructor(
                 )
             }
 
+            val savingsAccounts = mutableListOf<SavingsAccountEntity>()
             val saArr = root.getJSONArray("savingsAccounts")
             for (i in 0 until saArr.length()) {
                 val obj = saArr.getJSONObject(i)
-                savingsDao.insertAccount(
+                savingsAccounts.add(
                     SavingsAccountEntity(
                         id = obj.getLong("id"),
                         name = obj.getString("name"),
-                        targetAmountMinor = obj.getLong("targetAmountMinor"),
+                        targetAmountMinor = obj.getLong("targetAmountMinor").coerceAtLeast(0L),
                         iconKey = obj.optString("iconKey", "savings"),
                         createdAtEpochMs = obj.getLong("createdAtEpochMs")
                     )
                 )
             }
 
+            val savingsTransactions = mutableListOf<SavingsTransactionEntity>()
             val stArr = root.getJSONArray("savingsTransactions")
             for (i in 0 until stArr.length()) {
                 val obj = stArr.getJSONObject(i)
-                savingsDao.insertTransaction(
+                val amount = obj.getLong("amountMinor")
+                require(amount >= 0L) { "Negative savings transaction amount in backup" }
+                savingsTransactions.add(
                     SavingsTransactionEntity(
                         id = obj.getLong("id"),
                         savingsAccountId = obj.getLong("savingsAccountId"),
-                        amountMinor = obj.getLong("amountMinor"),
-                        type = SavingsTransactionType.valueOf(obj.getString("type")),
+                        amountMinor = amount,
+                        type = parseEnum<SavingsTransactionType>(obj.getString("type"), "savingsTransaction.type"),
                         dateEpochDay = obj.getLong("dateEpochDay"),
                         description = obj.optString("description", ""),
                         budgetCycleId = if (obj.isNull("budgetCycleId")) null else obj.getLong("budgetCycleId"),
@@ -250,11 +300,12 @@ class BackupRepository @Inject constructor(
                 )
             }
 
+            val incomeSources = mutableListOf<IncomeSourceEntity>()
             val incomeSourcesArr = root.optJSONArray("incomeSources")
             if (incomeSourcesArr != null) {
                 for (i in 0 until incomeSourcesArr.length()) {
                     val obj = incomeSourcesArr.getJSONObject(i)
-                    incomeSourceDao.insert(
+                    incomeSources.add(
                         IncomeSourceEntity(
                             id = obj.getLong("id"),
                             name = obj.getString("name"),
@@ -263,11 +314,76 @@ class BackupRepository @Inject constructor(
                         )
                     )
                 }
-            } else {
-                incomeSourceDao.insertAll(DatabaseSeeder.defaultIncomeSources)
             }
 
-            normalizeLegacyIncomeSavingsLinks()
+            ParsedBackup(
+                categories = categories,
+                cycles = cycles,
+                transactions = transactions,
+                savingsAccounts = savingsAccounts,
+                savingsTransactions = savingsTransactions,
+                incomeSources = incomeSources,
+                preferencesObj = root.optJSONObject("preferences")
+            )
+        }
+
+        withContext(Dispatchers.IO) {
+            database.withTransaction {
+                transactionDao.deleteAll()
+                savingsDao.deleteAllTransactions()
+                savingsDao.deleteAllAccounts()
+                budgetCycleDao.deleteAll()
+                categoryDao.deleteAll()
+                incomeSourceDao.deleteAll()
+
+                if (parsed.categories.isNotEmpty()) {
+                    categoryDao.insertAllReplace(parsed.categories)
+                } else {
+                    categoryDao.insertAll(
+                        DatabaseSeeder.defaultExpenseCategories + DatabaseSeeder.defaultIncomeCategories
+                    )
+                }
+                if (parsed.cycles.isNotEmpty()) {
+                    budgetCycleDao.insertAll(parsed.cycles)
+                    val activeCycles = parsed.cycles.filter { it.status == CycleStatus.ACTIVE }
+                    if (activeCycles.size > 1) {
+                        val latestActive = activeCycles.maxBy { it.startDateEpochDay }
+                        budgetCycleDao.completeOtherActiveCycles(latestActive.id)
+                    }
+                }
+                if (parsed.transactions.isNotEmpty()) {
+                    transactionDao.insertAll(parsed.transactions)
+                }
+                if (parsed.savingsAccounts.isNotEmpty()) {
+                    savingsDao.insertAccounts(parsed.savingsAccounts)
+                }
+                if (parsed.savingsTransactions.isNotEmpty()) {
+                    savingsDao.insertTransactions(parsed.savingsTransactions)
+                }
+                if (parsed.incomeSources.isNotEmpty()) {
+                    incomeSourceDao.insertAllReplace(parsed.incomeSources)
+                } else {
+                    incomeSourceDao.insertAll(DatabaseSeeder.defaultIncomeSources)
+                }
+
+                normalizeLegacyIncomeSavingsLinks()
+            }
+
+            parsed.preferencesObj?.let { p ->
+                preferencesDataStore.restoreFromBackup(
+                    userName = p.optString("userName", ""),
+                    currencyCode = p.optString("currencyCode", "BDT"),
+                    themeMode = safeEnum(p.optString("themeMode"), ThemeMode.SYSTEM),
+                    themePalette = safeEnum(p.optString("themePalette"), AppThemePalette.OCEAN_BLUE),
+                    useAmoledBlack = p.optBoolean("useAmoledBlack", false),
+                    cornerStyle = safeEnum(p.optString("cornerStyle"), CornerStyle.BALANCED),
+                    fontStyle = safeEnum(p.optString("fontStyle"), FontStyle.SANS),
+                    cycleStartDay = safeEnum(p.optString("cycleStartDay"), DayOfWeek.SATURDAY),
+                    defaultCycleDurationDays = p.optInt("defaultCycleDurationDays", 7),
+                    defaultWeeklyIncomeMinor = p.optLong("defaultWeeklyIncomeMinor", 150_000L),
+                    defaultSavingsMinor = p.optLong("defaultSavingsMinor", 40_000L)
+                )
+            } ?: preferencesDataStore.setOnboardingCompleted(true)
         }
     }
 
@@ -316,13 +432,13 @@ class BackupRepository @Inject constructor(
         }
     }
 
-    suspend fun resetAllData() {
+    suspend fun resetAllData() = withContext(Dispatchers.IO) {
         database.withTransaction {
             transactionDao.deleteAll()
             savingsDao.deleteAllTransactions()
             savingsDao.deleteAllAccounts()
             budgetCycleDao.deleteAll()
-            categoryDao.deleteCustomCategories()
+            categoryDao.deleteAll()
             incomeSourceDao.deleteAll()
             categoryDao.insertAll(
                 DatabaseSeeder.defaultExpenseCategories + DatabaseSeeder.defaultIncomeCategories
@@ -330,6 +446,34 @@ class BackupRepository @Inject constructor(
             incomeSourceDao.insertAll(DatabaseSeeder.defaultIncomeSources)
             savingsDao.insertAccount(DatabaseSeeder.defaultSavingsAccount(DateUtils.nowEpochMs()))
         }
+        customBackgroundStorage.clearAll()
+        reminderScheduler.cancelReminders()
         preferencesDataStore.clearAll()
     }
+
+    private inline fun <reified T : Enum<T>> parseEnum(value: String, field: String): T =
+        enumValues<T>().firstOrNull { it.name == value }
+            ?: throw IllegalArgumentException("Unsupported value '$value' for $field")
+
+    private inline fun <reified T : Enum<T>> safeEnum(value: String, default: T): T =
+        enumValues<T>().firstOrNull { it.name == value } ?: default
+
+    private data class ExportSnapshot(
+        val categories: List<CategoryEntity>,
+        val cycles: List<BudgetCycleEntity>,
+        val transactions: List<TransactionEntity>,
+        val savingsAccounts: List<SavingsAccountEntity>,
+        val savingsTransactions: List<SavingsTransactionEntity>,
+        val incomeSources: List<IncomeSourceEntity>
+    )
+
+    private data class ParsedBackup(
+        val categories: List<CategoryEntity>,
+        val cycles: List<BudgetCycleEntity>,
+        val transactions: List<TransactionEntity>,
+        val savingsAccounts: List<SavingsAccountEntity>,
+        val savingsTransactions: List<SavingsTransactionEntity>,
+        val incomeSources: List<IncomeSourceEntity>,
+        val preferencesObj: JSONObject?
+    )
 }

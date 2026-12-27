@@ -29,6 +29,9 @@ interface BudgetCycleDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(cycle: BudgetCycleEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(cycles: List<BudgetCycleEntity>)
+
     @Update
     suspend fun update(cycle: BudgetCycleEntity)
 

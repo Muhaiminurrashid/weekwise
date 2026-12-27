@@ -28,6 +28,8 @@ class ReminderScheduler @Inject constructor(
     }
 
     fun cancelReminders() {
-        WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+        if (WorkManager.isInitialized()) {
+            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+        }
     }
 }
