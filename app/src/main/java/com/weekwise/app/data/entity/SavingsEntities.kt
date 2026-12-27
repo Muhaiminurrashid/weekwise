@@ -39,7 +39,9 @@ enum class SavingsTransactionType {
         Index(value = ["savingsAccountId"]),
         Index(value = ["budgetCycleId"]),
         Index(value = ["dateEpochDay"]),
-        Index(value = ["sourceTransactionId"])
+        Index(value = ["sourceTransactionId"]),
+        Index(value = ["savingsAccountId", "dateEpochDay", "createdAtEpochMs"]),
+        Index(value = ["budgetCycleId", "type"])
     ]
 )
 data class SavingsTransactionEntity(
