@@ -1,10 +1,10 @@
 package com.weekwise.app.presentation.cycles
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,8 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -30,13 +28,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import com.weekwise.app.presentation.theme.screenContainerColor
-import com.weekwise.app.presentation.theme.cardContainerColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,8 +53,13 @@ import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.domain.model.RolloverOption
 import com.weekwise.app.presentation.components.AmountInputField
+import com.weekwise.app.presentation.components.BentoCard
+import com.weekwise.app.presentation.components.BentoEyebrow
 import com.weekwise.app.presentation.components.WeekWiseDatePickerDialog
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.cardBorderColor
+import com.weekwise.app.presentation.theme.hairlineDividerColor
+import com.weekwise.app.presentation.theme.screenContainerColor
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -92,7 +94,13 @@ fun NewBudgetCycleSetupScreen(
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
-                title = { Text("New Budget Cycle") },
+                title = {
+                    Text(
+                        text = "New Budget Cycle",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -106,27 +114,20 @@ fun NewBudgetCycleSetupScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             form.previousMetrics?.let { prev ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-                    border = BorderStroke(1.dp, extra.cardBorder),
-                    shape = MaterialTheme.shapes.medium
+                BentoCard(
+                    contentPadding = PaddingValues(12.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "Previous Week Summary",
-                            style = MaterialTheme.typography.titleMedium
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        BentoEyebrow(text = "Previous Week Summary")
                         SummaryLine("Income", CurrencyFormatter.format(prev.totalIncomeMinor, currencyCode))
                         SummaryLine("Planned Savings", CurrencyFormatter.format(prev.plannedSavingsMinor, currencyCode))
                         SummaryLine("Total Expenses", CurrencyFormatter.format(prev.totalExpensesMinor, currencyCode))
-                        HorizontalDivider(color = extra.cardBorder)
+                        HorizontalDivider(thickness = 0.5.dp, color = hairlineDividerColor())
                         SummaryLine(
                             "Leftover Spending Money",
                             CurrencyFormatter.format(form.leftoverMinor, currencyCode),
@@ -136,19 +137,12 @@ fun NewBudgetCycleSetupScreen(
                 }
 
                 if (form.leftoverMinor > 0L) {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-                        border = BorderStroke(1.dp, extra.cardBorder),
-                        shape = MaterialTheme.shapes.medium
+                    BentoCard(
+                        contentPadding = PaddingValues(12.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "How should we handle leftover money?",
-                                style = MaterialTheme.typography.titleSmall
-                            )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BentoEyebrow(text = "Leftover Handling")
                             RolloverChoiceRow(
                                 selected = form.rolloverOption == RolloverOption.CARRY_FORWARD,
                                 title = "Carry Forward",
@@ -184,82 +178,95 @@ fun NewBudgetCycleSetupScreen(
                 }
             }
 
-            AmountInputField(
-                value = form.incomeText,
-                onValueChange = viewModel::updateIncomeText,
-                label = "New Cycle Income",
-                currencySymbol = CurrencyFormatter.symbolFor(currencyCode)
-            )
-
-            AmountInputField(
-                value = form.savingsText,
-                onValueChange = viewModel::updateSavingsText,
-                label = "Planned Savings Allocation",
-                currencySymbol = CurrencyFormatter.symbolFor(currencyCode)
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Start Date & Duration", style = MaterialTheme.typography.titleSmall)
-                OutlinedButton(
-                    onClick = { showStartDatePicker = true },
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text("Starts: ${DateUtils.formatRelativeDate(form.startDateEpochDay)}")
+            BentoCard(
+                contentPadding = PaddingValues(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    BentoEyebrow(text = "Budget Targets")
+                    AmountInputField(
+                        value = form.incomeText,
+                        onValueChange = viewModel::updateIncomeText,
+                        label = "New Cycle Income",
+                        currencySymbol = CurrencyFormatter.symbolFor(currencyCode)
+                    )
+                    AmountInputField(
+                        value = form.savingsText,
+                        onValueChange = viewModel::updateSavingsText,
+                        label = "Planned Savings Allocation",
+                        currencySymbol = CurrencyFormatter.symbolFor(currencyCode)
+                    )
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(7, 14, 30).forEach { days ->
+            }
+
+            BentoCard(
+                contentPadding = PaddingValues(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BentoEyebrow(text = "Start Date & Duration")
+                    OutlinedButton(
+                        onClick = { showStartDatePicker = true },
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text("Starts: ${DateUtils.formatRelativeDate(form.startDateEpochDay)}")
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(7, 14, 30).forEach { days ->
+                            FilterChip(
+                                selected = !customDurationSelected && form.durationDays == days,
+                                onClick = {
+                                    customDurationSelected = false
+                                    viewModel.updateDuration(days)
+                                },
+                                label = { Text("$days days") }
+                            )
+                        }
                         FilterChip(
-                            selected = !customDurationSelected && form.durationDays == days,
-                            onClick = {
-                                customDurationSelected = false
-                                viewModel.updateDuration(days)
-                            },
-                            label = { Text("$days days") }
+                            selected = customDurationSelected || form.durationDays !in listOf(7, 14, 30),
+                            onClick = { customDurationSelected = true },
+                            label = { Text("Custom") }
                         )
                     }
-                    FilterChip(
-                        selected = customDurationSelected || form.durationDays !in listOf(7, 14, 30),
-                        onClick = {
-                            customDurationSelected = true
+                    if (customDurationSelected || form.durationDays !in listOf(7, 14, 30)) {
+                        val parsedDuration = form.durationText.toIntOrNull()
+                        val isDurationInvalid = parsedDuration == null || parsedDuration !in 1..365
+                        OutlinedTextField(
+                            value = form.durationText,
+                            onValueChange = viewModel::updateDurationText,
+                            label = { Text("Custom days (1–365)") },
+                            isError = isDurationInvalid,
+                            supportingText = if (isDurationInvalid) {
+                                { Text("Enter a number from 1 to 365") }
+                            } else null,
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = MaterialTheme.shapes.medium,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                unfocusedBorderColor = cardBorderColor()
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    val previewDays = form.durationText.toIntOrNull()?.takeIf { it in 1..365 }
+                    Text(
+                        text = if (previewDays != null) {
+                            "Cycle dates: ${
+                                DateUtils.formatDateRange(
+                                    form.startDateEpochDay,
+                                    form.startDateEpochDay + previewDays - 1
+                                )
+                            }"
+                        } else {
+                            "Cycle dates: Enter a valid duration (1–365 days)"
                         },
-                        label = { Text("Custom") }
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (previewDays != null) MaterialTheme.colorScheme.onSurfaceVariant else extra.danger
                     )
                 }
-                if (customDurationSelected || form.durationDays !in listOf(7, 14, 30)) {
-                    val parsedDuration = form.durationText.toIntOrNull()
-                    val isDurationInvalid = parsedDuration == null || parsedDuration !in 1..365
-                    OutlinedTextField(
-                        value = form.durationText,
-                        onValueChange = viewModel::updateDurationText,
-                        label = { Text("Custom days (1–365)") },
-                        isError = isDurationInvalid,
-                        supportingText = if (isDurationInvalid) {
-                            { Text("Enter a number from 1 to 365") }
-                        } else null,
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                val previewDays = form.durationText.toIntOrNull()?.takeIf { it in 1..365 }
-                Text(
-                    text = if (previewDays != null) {
-                        "Cycle dates: ${
-                            DateUtils.formatDateRange(
-                                form.startDateEpochDay,
-                                form.startDateEpochDay + previewDays - 1
-                            )
-                        }"
-                    } else {
-                        "Cycle dates: Enter a valid duration (1–365 days)"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (previewDays != null) MaterialTheme.colorScheme.onSurfaceVariant else extra.danger
-                )
             }
 
             if (form.errorMessage != null) {
@@ -270,7 +277,7 @@ fun NewBudgetCycleSetupScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
             Button(
                 onClick = { viewModel.startNewCycle(onSuccess = onCreated) },
@@ -278,10 +285,16 @@ fun NewBudgetCycleSetupScreen(
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(46.dp)
             ) {
-                Text("Start New Cycle", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = "Start New Cycle",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }
@@ -295,6 +308,7 @@ private fun SummaryLine(label: String, value: String, bold: Boolean = false) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
+            color = if (bold) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal
         )
         Text(
@@ -322,10 +336,11 @@ private fun RolloverChoiceRow(
                 role = Role.RadioButton,
                 onClick = onClick
             )
+            .padding(vertical = 4.dp)
     ) {
         RadioButton(selected = selected, onClick = null)
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.titleSmall)
+            Text(text = title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,

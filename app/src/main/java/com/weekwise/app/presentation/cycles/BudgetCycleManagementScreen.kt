@@ -20,10 +20,10 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,8 +32,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import com.weekwise.app.presentation.theme.screenContainerColor
-import com.weekwise.app.presentation.theme.cardContainerColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,9 +47,13 @@ import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.data.entity.BudgetCycleEntity
 import com.weekwise.app.data.entity.CycleStatus
+import com.weekwise.app.presentation.components.BentoCard
 import com.weekwise.app.presentation.components.ConfirmDialog
 import com.weekwise.app.presentation.components.EmptyStateView
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.cardBorderColor
+import com.weekwise.app.presentation.theme.hairlineDividerColor
+import com.weekwise.app.presentation.theme.screenContainerColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -127,7 +129,13 @@ fun BudgetCycleManagementScreen(
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
-                title = { Text("Budget Cycles") },
+                title = {
+                    Text(
+                        text = "Budget Cycles",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -139,8 +147,14 @@ fun BudgetCycleManagementScreen(
             val activeId = state.cycles.firstOrNull { it.cycle.status == CycleStatus.ACTIVE }?.cycle?.id
             FloatingActionButton(
                 onClick = { onStartNewCycle(activeId) },
+                shape = MaterialTheme.shapes.medium,
                 containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                elevation = FloatingActionButtonDefaults.elevation(
+                    defaultElevation = 1.dp,
+                    pressedElevation = 2.dp
+                ),
+                modifier = Modifier.size(46.dp)
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = "New Cycle")
             }
@@ -152,110 +166,122 @@ fun BudgetCycleManagementScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
+                    .padding(16.dp)
             ) {
-                EmptyStateView(
-                    icon = Icons.Rounded.CalendarMonth,
-                    title = "No Budget Cycles",
-                    subtitle = "Create a budget cycle to start tracking your spending and savings.",
-                    action = {
-                        Button(onClick = { onStartNewCycle(null) }) {
-                            Text("Start New Cycle")
+                BentoCard(modifier = Modifier.fillMaxWidth()) {
+                    EmptyStateView(
+                        icon = Icons.Rounded.CalendarMonth,
+                        title = "No Budget Cycles",
+                        subtitle = "Create a budget cycle to start tracking your spending and savings.",
+                        action = {
+                            Button(
+                                onClick = { onStartNewCycle(null) },
+                                shape = MaterialTheme.shapes.medium
+                            ) {
+                                Text("Start New Cycle")
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 72.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
             ) {
                 items(state.cycles, key = { it.cycle.id }) { item ->
                     val isActive = item.cycle.status == CycleStatus.ACTIVE
-                    Card(
+                    BentoCard(
                         onClick = { onCycleClick(item.cycle.id) },
-                        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-                        border = BorderStroke(
-                            1.dp,
-                            if (isActive) MaterialTheme.colorScheme.primary else extra.cardBorder
-                        ),
-                        shape = MaterialTheme.shapes.medium,
+                        borderColor = if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else cardBorderColor(),
+                        borderWidth = if (isActive) 1.25.dp else 0.75.dp,
+                        contentPadding = PaddingValues(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = DateUtils.formatDateRange(
-                                        item.cycle.startDateEpochDay,
-                                        item.cycle.endDateEpochDay
-                                    ),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Surface(
-                                    color = if (isActive) extra.successContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                    shape = RoundedCornerShape(50)
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
+                                    Surface(
+                                        color = if (isActive) extra.successContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                        shape = RoundedCornerShape(50),
+                                        border = BorderStroke(
+                                            0.5.dp,
+                                            (if (isActive) extra.success else MaterialTheme.colorScheme.outline).copy(alpha = 0.25f)
+                                        )
+                                    ) {
+                                        Text(
+                                            text = if (isActive) "ACTIVE CYCLE" else "COMPLETED",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isActive) extra.success else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                        )
+                                    }
                                     Text(
-                                        text = if (isActive) "Active" else "Completed",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (isActive) extra.success else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        text = DateUtils.formatDateRange(
+                                            item.cycle.startDateEpochDay,
+                                            item.cycle.endDateEpochDay
+                                        ),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
-                                IconButton(
-                                    onClick = { editingCycle = item.cycle },
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Edit,
-                                        contentDescription = "Edit cycle",
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                if (!isActive) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
                                     IconButton(
-                                        onClick = { deletingCycle = item.cycle },
+                                        onClick = { editingCycle = item.cycle },
                                         modifier = Modifier.size(36.dp)
                                     ) {
                                         Icon(
-                                            Icons.Rounded.Delete,
-                                            contentDescription = "Delete cycle",
-                                            tint = extra.danger,
+                                            Icons.Rounded.Edit,
+                                            contentDescription = "Edit cycle",
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
+                                    if (!isActive) {
+                                        IconButton(
+                                            onClick = { deletingCycle = item.cycle },
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.Delete,
+                                                contentDescription = "Delete cycle",
+                                                tint = extra.danger,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
+
+                            HorizontalDivider(thickness = 0.5.dp, color = hairlineDividerColor())
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(
-                                    text = "Income: ${CurrencyFormatter.format(item.cycle.totalIncomeMinor, state.currencyCode)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                CycleMiniMetric(
+                                    label = "INCOME",
+                                    value = CurrencyFormatter.format(item.cycle.totalIncomeMinor, state.currencyCode)
                                 )
-                                Text(
-                                    text = "Spent: ${CurrencyFormatter.format(item.totalExpensesMinor, state.currencyCode)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                CycleMiniMetric(
+                                    label = "SPENT",
+                                    value = CurrencyFormatter.format(item.totalExpensesMinor, state.currencyCode),
+                                    alignment = Alignment.CenterHorizontally
                                 )
-                                Text(
-                                    text = "Left: ${CurrencyFormatter.format(item.remainingMinor, state.currencyCode)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.SemiBold
+                                CycleMiniMetric(
+                                    label = "LEFT",
+                                    value = CurrencyFormatter.format(item.remainingMinor, state.currencyCode),
+                                    bold = true,
+                                    alignment = Alignment.End
                                 )
                             }
                         }
@@ -263,5 +289,27 @@ fun BudgetCycleManagementScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CycleMiniMetric(
+    label: String,
+    value: String,
+    bold: Boolean = false,
+    alignment: Alignment.Horizontal = Alignment.Start
+) {
+    Column(horizontalAlignment = alignment) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }

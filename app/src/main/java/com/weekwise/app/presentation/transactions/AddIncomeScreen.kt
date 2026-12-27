@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,16 +19,17 @@ import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import com.weekwise.app.presentation.theme.screenContainerColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,8 +46,13 @@ import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.data.entity.CycleStatus
 import com.weekwise.app.data.entity.IncomeAllocation
 import com.weekwise.app.presentation.components.AmountInputField
+import com.weekwise.app.presentation.components.BentoCard
+import com.weekwise.app.presentation.components.BentoEyebrow
 import com.weekwise.app.presentation.components.WeekWiseDatePickerDialog
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.cardBorderColor
+import com.weekwise.app.presentation.theme.hairlineDividerColor
+import com.weekwise.app.presentation.theme.screenContainerColor
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -94,7 +102,13 @@ fun AddIncomeScreen(
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
-                title = { Text(if (transactionId != null) "Edit Income" else "Add Income") },
+                title = {
+                    Text(
+                        text = if (transactionId != null) "Edit Income" else "Add Income",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -108,117 +122,163 @@ fun AddIncomeScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            AmountInputField(
-                value = form.amountText,
-                onValueChange = viewModel::updateIncomeAmount,
-                label = "Income Amount",
-                currencySymbol = CurrencyFormatter.symbolFor(currencyCode)
-            )
+            // Bento Card 1: Amount & Source
+            BentoCard(
+                contentPadding = PaddingValues(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    BentoEyebrow(text = "Income Entry", dotColor = extra.success)
+                    AmountInputField(
+                        value = form.amountText,
+                        onValueChange = viewModel::updateIncomeAmount,
+                        label = "Income Amount",
+                        currencySymbol = CurrencyFormatter.symbolFor(currencyCode)
+                    )
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Income Source", style = MaterialTheme.typography.titleSmall)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    sources.forEach { source ->
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Income Source",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            sources.forEach { source ->
+                                FilterChip(
+                                    selected = form.selectedSourceName == source.name,
+                                    onClick = { viewModel.updateIncomeSource(source.name) },
+                                    label = { Text(source.name) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bento Card 2: Allocation
+            BentoCard(
+                contentPadding = PaddingValues(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BentoEyebrow(text = "Allocation")
+                    Text(
+                        text = "Where should this income go?",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
-                            selected = form.selectedSourceName == source.name,
-                            onClick = { viewModel.updateIncomeSource(source.name) },
-                            label = { Text(source.name) }
+                            selected = form.allocation == IncomeAllocation.SPENDING,
+                            onClick = { viewModel.updateIncomeAllocation(IncomeAllocation.SPENDING) },
+                            label = { Text("Spending Budget") }
+                        )
+                        FilterChip(
+                            selected = form.allocation == IncomeAllocation.SAVINGS,
+                            onClick = { viewModel.updateIncomeAllocation(IncomeAllocation.SAVINGS) },
+                            label = { Text("Savings") }
+                        )
+                        FilterChip(
+                            selected = form.allocation == IncomeAllocation.SPLIT,
+                            onClick = { viewModel.updateIncomeAllocation(IncomeAllocation.SPLIT) },
+                            label = { Text("Split") }
                         )
                     }
-                }
-            }
 
-            OutlinedButton(
-                onClick = { showDatePicker = true },
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.size(6.dp))
-                Text("Date: ${DateUtils.formatRelativeDate(form.dateEpochDay)}")
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Where should this income go?", style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = form.allocation == IncomeAllocation.SPENDING,
-                        onClick = { viewModel.updateIncomeAllocation(IncomeAllocation.SPENDING) },
-                        label = { Text("Spending Budget") }
-                    )
-                    FilterChip(
-                        selected = form.allocation == IncomeAllocation.SAVINGS,
-                        onClick = { viewModel.updateIncomeAllocation(IncomeAllocation.SAVINGS) },
-                        label = { Text("Savings") }
-                    )
-                    FilterChip(
-                        selected = form.allocation == IncomeAllocation.SPLIT,
-                        onClick = { viewModel.updateIncomeAllocation(IncomeAllocation.SPLIT) },
-                        label = { Text("Split") }
-                    )
-                }
-            }
-
-            if (form.allocation == IncomeAllocation.SPLIT) {
-                AmountInputField(
-                    value = form.splitSavingsText,
-                    onValueChange = viewModel::updateSplitSavingsText,
-                    label = "Portion to Savings (rest goes to spending)",
-                    currencySymbol = CurrencyFormatter.symbolFor(currencyCode)
-                )
-            }
-
-            if ((form.allocation == IncomeAllocation.SAVINGS || form.allocation == IncomeAllocation.SPLIT) &&
-                savingsAccounts.isNotEmpty()
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Target Savings Goal", style = MaterialTheme.typography.titleSmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        savingsAccounts.forEach { acc ->
-                            FilterChip(
-                                selected = (form.selectedSavingsAccountId ?: savingsAccounts.first().id) == acc.id,
-                                onClick = { viewModel.updateIncomeSavingsAccount(acc.id) },
-                                label = { Text(acc.name) }
-                            )
-                        }
+                    if (form.allocation == IncomeAllocation.SPLIT) {
+                        AmountInputField(
+                            value = form.splitSavingsText,
+                            onValueChange = viewModel::updateSplitSavingsText,
+                            label = "Portion to Savings (rest goes to spending)",
+                            currencySymbol = CurrencyFormatter.symbolFor(currencyCode)
+                        )
                     }
-                }
-            }
 
-            if (cycles.size > 1) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Budget Cycle", style = MaterialTheme.typography.titleSmall)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    if ((form.allocation == IncomeAllocation.SAVINGS || form.allocation == IncomeAllocation.SPLIT) &&
+                        savingsAccounts.isNotEmpty()
                     ) {
-                        cycles.forEach { cycle ->
-                            val label = DateUtils.formatDateRange(cycle.startDateEpochDay, cycle.endDateEpochDay)
-                            FilterChip(
-                                selected = form.selectedCycleId == cycle.id,
-                                onClick = { viewModel.updateIncomeCycle(cycle.id) },
-                                label = {
-                                    Text(if (cycle.status == CycleStatus.ACTIVE) "$label (Active)" else label)
-                                }
+                        HorizontalDivider(thickness = 0.5.dp, color = hairlineDividerColor())
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "Target Savings Goal",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                savingsAccounts.forEach { acc ->
+                                    FilterChip(
+                                        selected = (form.selectedSavingsAccountId ?: savingsAccounts.first().id) == acc.id,
+                                        onClick = { viewModel.updateIncomeSavingsAccount(acc.id) },
+                                        label = { Text(acc.name) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            OutlinedTextField(
-                value = form.description,
-                onValueChange = viewModel::updateIncomeDescription,
-                label = { Text("Description (optional)") },
-                shape = MaterialTheme.shapes.small,
+            // Bento Card 3: Date, Cycle & Description
+            BentoCard(
+                contentPadding = PaddingValues(12.dp),
                 modifier = Modifier.fillMaxWidth()
-            )
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BentoEyebrow(text = "Schedule & Notes")
+                    OutlinedButton(
+                        onClick = { showDatePicker = true },
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text("Date: ${DateUtils.formatRelativeDate(form.dateEpochDay)}")
+                    }
+
+                    if (cycles.size > 1) {
+                        HorizontalDivider(thickness = 0.5.dp, color = hairlineDividerColor())
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "Budget Cycle",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                cycles.forEach { cycle ->
+                                    val label = DateUtils.formatDateRange(cycle.startDateEpochDay, cycle.endDateEpochDay)
+                                    FilterChip(
+                                        selected = form.selectedCycleId == cycle.id,
+                                        onClick = { viewModel.updateIncomeCycle(cycle.id) },
+                                        label = {
+                                            Text(if (cycle.status == CycleStatus.ACTIVE) "$label (Active)" else label)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = form.description,
+                        onValueChange = viewModel::updateIncomeDescription,
+                        label = { Text("Description (optional)") },
+                        shape = MaterialTheme.shapes.medium,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedBorderColor = cardBorderColor()
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
 
             if (form.errorMessage != null) {
                 Text(
@@ -228,19 +288,24 @@ fun AddIncomeScreen(
                 )
             }
 
+            Spacer(modifier = Modifier.height(2.dp))
+
             Button(
                 onClick = { viewModel.submitIncome(onSuccess = onSaved) },
                 enabled = !form.isSaving,
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(46.dp)
             ) {
                 Text(
                     text = if (transactionId != null) "Update Income" else "Record Income",
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }

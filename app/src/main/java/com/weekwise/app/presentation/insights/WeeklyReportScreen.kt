@@ -1,21 +1,20 @@
 package com.weekwise.app.presentation.insights
 
 import android.content.Intent
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -25,12 +24,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import com.weekwise.app.presentation.theme.screenContainerColor
-import com.weekwise.app.presentation.theme.cardContainerColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,8 +36,20 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
+import com.weekwise.app.presentation.components.BentoCard
+import com.weekwise.app.presentation.components.BentoEyebrow
+import com.weekwise.app.presentation.components.BentoProgressBar
+import com.weekwise.app.presentation.components.BentoRow
+import com.weekwise.app.presentation.components.BentoStatTile
+import com.weekwise.app.presentation.components.CategoryIconMapper
+import com.weekwise.app.presentation.components.HealthBadge
+import com.weekwise.app.presentation.components.SquircleIconBadge
 import com.weekwise.app.presentation.components.WeeklySpendingBarChart
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.LocalHasCustomBackground
+import com.weekwise.app.presentation.theme.hairlineDividerColor
+import com.weekwise.app.presentation.theme.screenContainerColor
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,6 +63,7 @@ fun WeeklyReportScreen(
     val report = reportPair.first
     val currency = reportPair.second
     val extra = LocalExtraColors.current
+    val hasCustomBg = LocalHasCustomBackground.current
     val context = LocalContext.current
 
     val containerColor = screenContainerColor()
@@ -61,7 +72,13 @@ fun WeeklyReportScreen(
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
-                title = { Text("Weekly Report") },
+                title = {
+                    Text(
+                        text = "Weekly Report",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -94,41 +111,128 @@ fun WeeklyReportScreen(
                     .fillMaxSize()
                     .padding(padding)
             ) {
-                Text("No budget cycle report available.")
+                Text(
+                    text = "No budget cycle report available.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         } else {
             val m = report.metrics
             LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
             ) {
+                // Hero Summary Bento
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-                        border = BorderStroke(1.dp, extra.cardBorder),
-                        shape = MaterialTheme.shapes.medium
+                    BentoCard(
+                        containerColor = extra.heroStart.copy(alpha = if (hasCustomBg) 0.90f else 1f),
+                        contentColor = Color.White,
+                        borderColor = Color.White.copy(alpha = 0.12f),
+                        shape = MaterialTheme.shapes.large,
+                        contentPadding = PaddingValues(14.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = DateUtils.formatDateRange(m.cycle.startDateEpochDay, m.cycle.endDateEpochDay),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                BentoEyebrow(
+                                    text = DateUtils.formatDateRange(
+                                        m.cycle.startDateEpochDay,
+                                        m.cycle.endDateEpochDay
+                                    ),
+                                    color = Color.White.copy(alpha = 0.72f)
+                                )
+                                HealthBadge(health = m.budgetHealth)
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = CurrencyFormatter.format(
+                                        m.remainingSpendingBudgetMinor,
+                                        currency
+                                    ),
+                                    style = MaterialTheme.typography.displayMedium,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Remaining spending balance · ${m.spentPercentage.roundToInt()}% spent",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.74f)
+                                )
+                            }
+                            BentoProgressBar(
+                                progress = (m.spentPercentage / 100.0).toFloat(),
+                                color = Color.White,
+                                trackColor = Color.White.copy(alpha = 0.18f),
+                                height = 6.dp
                             )
-                            ReportRow("Total Income", CurrencyFormatter.format(m.totalIncomeMinor, currency))
-                            ReportRow("Planned Savings", CurrencyFormatter.format(m.plannedSavingsMinor, currency))
-                            ReportRow("Extra Savings", CurrencyFormatter.format(report.extraSavingsMinor, currency))
-                            ReportRow("Total Expenses", CurrencyFormatter.format(m.totalExpensesMinor, currency))
-                            ReportRow("Average Daily Spend", CurrencyFormatter.format(m.averageDailySpendingMinor, currency))
-                            HorizontalDivider(color = extra.cardBorder)
+                        }
+                    }
+                }
+
+                // 2x2 Bento Metrics
+                item {
+                    BentoRow(spacing = 8.dp) {
+                        BentoStatTile(
+                            eyebrow = "Total Income",
+                            value = CurrencyFormatter.format(m.totalIncomeMinor, currency),
+                            accentColor = extra.success,
+                            modifier = Modifier.weight(1f)
+                        )
+                        BentoStatTile(
+                            eyebrow = "Total Expenses",
+                            value = CurrencyFormatter.format(m.totalExpensesMinor, currency),
+                            accentColor = extra.danger,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                item {
+                    BentoRow(spacing = 8.dp) {
+                        BentoStatTile(
+                            eyebrow = "Planned Savings",
+                            value = CurrencyFormatter.format(m.plannedSavingsMinor, currency),
+                            accentColor = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        BentoStatTile(
+                            eyebrow = "Extra Savings",
+                            value = CurrencyFormatter.format(report.extraSavingsMinor, currency),
+                            accentColor = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                // Detailed Breakdown Bento
+                item {
+                    BentoCard(
+                        contentPadding = PaddingValues(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            BentoEyebrow(text = "Pace Summary")
                             ReportRow(
-                                "Remaining Spending Balance",
-                                CurrencyFormatter.format(m.remainingSpendingBudgetMinor, currency),
+                                label = "Average Daily Spend",
+                                value = CurrencyFormatter.format(m.averageDailySpendingMinor, currency)
+                            )
+                            HorizontalDivider(thickness = 0.5.dp, color = hairlineDividerColor())
+                            ReportRow(
+                                label = "Savings Rate",
+                                value = "${m.savingsRatePercentage.roundToInt()}%"
+                            )
+                            HorizontalDivider(thickness = 0.5.dp, color = hairlineDividerColor())
+                            ReportRow(
+                                label = "Remaining Balance",
+                                value = CurrencyFormatter.format(m.remainingSpendingBudgetMinor, currency),
                                 bold = true
                             )
                         }
@@ -144,21 +248,39 @@ fun WeeklyReportScreen(
 
                 if (report.categoryBreakdowns.isNotEmpty()) {
                     item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-                            border = BorderStroke(1.dp, extra.cardBorder),
-                            shape = MaterialTheme.shapes.medium
+                        BentoCard(
+                            contentPadding = PaddingValues(16.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text("Category Breakdown", style = MaterialTheme.typography.titleMedium)
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                BentoEyebrow(text = "Category Breakdown")
                                 report.categoryBreakdowns.forEach { cat ->
-                                    ReportRow(
-                                        label = "${cat.category.name} (${cat.transactionCount})",
-                                        value = CurrencyFormatter.format(cat.totalAmountMinor, currency)
+                                    val color = CategoryIconMapper.colorFor(
+                                        cat.category.colorHex,
+                                        MaterialTheme.colorScheme.primary
                                     )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        SquircleIconBadge(
+                                            icon = CategoryIconMapper.iconFor(cat.category.iconKey),
+                                            tint = color,
+                                            size = 32.dp,
+                                            iconSize = 15.dp
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(
+                                            text = "${cat.category.name} (${cat.transactionCount})",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = CurrencyFormatter.format(cat.totalAmountMinor, currency),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -178,6 +300,7 @@ private fun ReportRow(label: String, value: String, bold: Boolean = false) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
+            color = if (bold) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal
         )
         Text(

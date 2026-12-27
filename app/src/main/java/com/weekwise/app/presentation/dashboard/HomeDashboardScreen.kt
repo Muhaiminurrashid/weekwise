@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,23 +16,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EditCalendar
 import androidx.compose.material.icons.rounded.Payments
-import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -48,11 +47,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,14 +57,21 @@ import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.presentation.components.AmountInputField
 import com.weekwise.app.presentation.components.BalanceHeroCard
+import com.weekwise.app.presentation.components.BentoActionTile
+import com.weekwise.app.presentation.components.BentoCard
+import com.weekwise.app.presentation.components.BentoEyebrow
+import com.weekwise.app.presentation.components.BentoRow
+import com.weekwise.app.presentation.components.BentoSectionHeader
 import com.weekwise.app.presentation.components.EmptyStateView
 import com.weekwise.app.presentation.components.TransactionRow
 import com.weekwise.app.presentation.cycles.EditBudgetCycleDialog
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.bentoTintedSurfaceColor
 import com.weekwise.app.presentation.theme.cardBorderColor
 import com.weekwise.app.presentation.theme.cardContainerColor
+import com.weekwise.app.presentation.theme.hairlineDividerColor
 import com.weekwise.app.presentation.theme.screenContainerColor
-import com.weekwise.app.presentation.theme.weekWiseCardColors
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -138,7 +142,7 @@ fun HomeDashboardScreen(
                     containerColor = containerColor
                 ),
                 title = {
-                    Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         val greeting = if (state.preferences.userName.isNotBlank()) {
                             "Hi, ${state.preferences.userName}"
                         } else {
@@ -147,38 +151,54 @@ fun HomeDashboardScreen(
                         Text(
                             text = greeting,
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         state.metrics?.let { m ->
-                            Text(
-                                text = DateUtils.formatDateRange(
-                                    m.cycle.startDateEpochDay,
-                                    m.cycle.endDateEpochDay
-                                ),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier
-                                    .clip(MaterialTheme.shapes.extraSmall)
+                                    .clip(RoundedCornerShape(6.dp))
                                     .clickable(
                                         onClickLabel = "Edit cycle",
                                         role = Role.Button
                                     ) { viewModel.openEditCycleDialog() }
-                                    .padding(horizontal = 4.dp, vertical = 2.dp)
-                            )
+                                    .padding(vertical = 1.dp)
+                            ) {
+                                Text(
+                                    text = DateUtils.formatDateRange(
+                                        m.cycle.startDateEpochDay,
+                                        m.cycle.endDateEpochDay
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    modifier = Modifier.size(11.dp)
+                                )
+                            }
                         }
                     }
                 },
                 actions = {
-                    IconButton(onClick = onManageCycles) {
-                        Icon(
-                            imageVector = Icons.Rounded.CalendarMonth,
-                            contentDescription = "Budget Cycles"
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(end = 12.dp)
+                    ) {
+                        HeaderIconPill(
+                            icon = Icons.Rounded.CalendarMonth,
+                            contentDescription = "Budget Cycles",
+                            onClick = onManageCycles
                         )
-                    }
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(
-                            imageVector = Icons.Rounded.Settings,
-                            contentDescription = "Settings"
+                        HeaderIconPill(
+                            icon = Icons.Rounded.Settings,
+                            contentDescription = "Settings",
+                            onClick = onOpenSettings
                         )
                     }
                 }
@@ -193,7 +213,7 @@ fun HomeDashboardScreen(
                         .fillMaxSize()
                         .padding(padding)
                 ) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(strokeWidth = 2.5.dp)
                 }
             }
             state.metrics == null -> {
@@ -202,17 +222,23 @@ fun HomeDashboardScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding)
+                        .padding(16.dp)
                 ) {
-                    EmptyStateView(
-                        icon = Icons.Rounded.CalendarMonth,
-                        title = "No Active Budget Cycle",
-                        subtitle = "Create a weekly budget cycle to start tracking your daily spending limit.",
-                        action = {
-                            Button(onClick = { onStartNewCycle(null) }) {
-                                Text("Start Weekly Cycle")
+                    BentoCard(modifier = Modifier.fillMaxWidth()) {
+                        EmptyStateView(
+                            icon = Icons.Rounded.CalendarMonth,
+                            title = "No Active Budget Cycle",
+                            subtitle = "Create a weekly budget cycle to start tracking your daily spending limit.",
+                            action = {
+                                Button(
+                                    onClick = { onStartNewCycle(null) },
+                                    shape = MaterialTheme.shapes.medium
+                                ) {
+                                    Text("Start Weekly Cycle")
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
             }
             else -> {
@@ -221,45 +247,49 @@ fun HomeDashboardScreen(
 
                 LazyColumn(
                     contentPadding = PaddingValues(
-                        start = 14.dp,
-                        end = 14.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = 4.dp,
-                        bottom = 16.dp
+                        bottom = 14.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding)
                 ) {
+                    // Cycle Completed Banner
                     if (metrics.isCycleEnded) {
                         item {
-                            Card(
-                                colors = CardDefaults.cardColors(
-                                    containerColor = extra.warningContainer.copy(alpha = 0.90f)
-                                ),
-                                border = BorderStroke(0.75.dp, cardBorderColor()),
-                                shape = MaterialTheme.shapes.medium
+                            BentoCard(
+                                containerColor = bentoTintedSurfaceColor(extra.warningContainer),
+                                borderColor = extra.warning.copy(alpha = 0.28f),
+                                contentPadding = PaddingValues(14.dp),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "Week Completed!",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        BentoEyebrow(
+                                            text = "Cycle Complete",
+                                            color = extra.warning
                                         )
                                         Text(
-                                            text = "Review leftover funds & start your next cycle.",
-                                            style = MaterialTheme.typography.bodySmall
+                                            text = "Review leftover funds & start next week.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface
                                         )
                                     }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Button(onClick = { onStartNewCycle(metrics.cycle.id) }) {
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Button(
+                                        onClick = { onStartNewCycle(metrics.cycle.id) },
+                                        shape = MaterialTheme.shapes.medium
+                                    ) {
                                         Text("New Week")
                                     }
                                 }
@@ -267,7 +297,7 @@ fun HomeDashboardScreen(
                         }
                     }
 
-                    // 1. Current Balance & Daily Budget Card
+                    // Bento Block 1: Hero Balance Card
                     item {
                         BalanceHeroCard(
                             metrics = metrics,
@@ -276,56 +306,152 @@ fun HomeDashboardScreen(
                         )
                     }
 
-                    // 2. Quick Actions
+                    // Bento Block 2: Asymmetric 2-Column Pace & Savings Row
                     item {
-                        QuickActionsRow(
+                        BentoRow(spacing = 8.dp) {
+                            // Daily Pace Tile (wider)
+                            BentoCard(
+                                contentPadding = PaddingValues(12.dp),
+                                modifier = Modifier
+                                    .weight(1.18f)
+                                    .fillMaxHeight()
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxHeight(),
+                                    verticalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    BentoEyebrow(
+                                        text = "Daily Pace",
+                                        dotColor = MaterialTheme.colorScheme.primary
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = CurrencyFormatter.format(
+                                                metrics.recommendedDailyBudgetMinor,
+                                                currency
+                                            ),
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = if (metrics.isCycleEnded) {
+                                                "Cycle ended"
+                                            } else {
+                                                "Today left: ${
+                                                    CurrencyFormatter.format(
+                                                        metrics.todaySuggestedSpendingMinor,
+                                                        currency
+                                                    )
+                                                }"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Weekly Savings Tile (tappable to edit)
+                            BentoCard(
+                                onClick = viewModel::openEditSavingsDialog,
+                                containerColor = bentoTintedSurfaceColor(
+                                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                                ),
+                                borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f),
+                                contentPadding = PaddingValues(12.dp),
+                                modifier = Modifier
+                                    .weight(0.82f)
+                                    .fillMaxHeight()
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxHeight(),
+                                    verticalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    BentoEyebrow(
+                                        text = "Saved",
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        trailingIcon = Icons.Rounded.Edit,
+                                        trailingTint = MaterialTheme.colorScheme.secondary
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = "${metrics.savingsRatePercentage.roundToInt()}%",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            text = CurrencyFormatter.format(
+                                                metrics.plannedSavingsMinor,
+                                                currency
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Bento Block 3: Tactile Quick Actions
+                    item {
+                        QuickActionsBentoRow(
                             onAddExpense = onAddExpense,
                             onAddIncome = onAddIncome,
                             onEditWeek = viewModel::openEditCycleDialog
                         )
                     }
 
-                    // 3. Recent Transactions
+                    // Bento Block 4: Recent Activity Grouped Card
                     item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Recent Transactions",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            TextButton(onClick = onViewAllTransactions) {
-                                Text("View All")
-                            }
-                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        BentoSectionHeader(
+                            title = "Recent Activity",
+                            actionLabel = "View All",
+                            onActionClick = onViewAllTransactions
+                        )
                     }
 
-                    if (state.recentTransactions.isEmpty()) {
-                        item {
-                            Card(
-                                colors = weekWiseCardColors(),
-                                border = BorderStroke(0.75.dp, cardBorderColor()),
-                                shape = MaterialTheme.shapes.medium
-                            ) {
+                    item {
+                        if (state.recentTransactions.isEmpty()) {
+                            BentoCard(modifier = Modifier.fillMaxWidth()) {
                                 EmptyStateView(
-                                    icon = Icons.Rounded.ReceiptLong,
+                                    icon = Icons.AutoMirrored.Rounded.ReceiptLong,
                                     title = "No transactions yet",
-                                    subtitle = "Tap + Expense or + Income above to record your first entry."
+                                    subtitle = "Tap Expense or Income above to record your first entry."
                                 )
                             }
-                        }
-                    } else {
-                        items(
-                            items = state.recentTransactions,
-                            key = { it.transaction.id }
-                        ) { item ->
-                            TransactionRow(
-                                item = item,
-                                currencyCode = currency,
-                                onClick = { onTransactionClick(item.transaction.id) }
-                            )
+                        } else {
+                            BentoCard(
+                                contentPadding = PaddingValues(vertical = 4.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                state.recentTransactions.forEachIndexed { index, item ->
+                                    TransactionRow(
+                                        item = item,
+                                        currencyCode = currency,
+                                        inGroup = true,
+                                        onClick = { onTransactionClick(item.transaction.id) }
+                                    )
+                                    if (index < state.recentTransactions.lastIndex) {
+                                        HorizontalDivider(
+                                            thickness = 0.5.dp,
+                                            color = hairlineDividerColor(),
+                                            modifier = Modifier.padding(horizontal = 14.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -335,7 +461,31 @@ fun HomeDashboardScreen(
 }
 
 @Composable
-private fun QuickActionsRow(
+private fun HeaderIconPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
+        color = cardContainerColor(),
+        border = BorderStroke(0.75.dp, cardBorderColor()),
+        modifier = Modifier.size(34.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(17.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickActionsBentoRow(
     onAddExpense: () -> Unit,
     onAddIncome: () -> Unit,
     onEditWeek: () -> Unit
@@ -343,28 +493,28 @@ private fun QuickActionsRow(
     val extra = LocalExtraColors.current
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        QuickActionButton(
+        BentoActionTile(
             icon = Icons.Rounded.Add,
             label = "Expense",
             tint = extra.danger,
             onClick = onAddExpense,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1.1f)
         )
-        QuickActionButton(
+        BentoActionTile(
             icon = Icons.Rounded.Payments,
             label = "Income",
             tint = extra.success,
             onClick = onAddIncome,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1.1f)
         )
-        QuickActionButton(
+        BentoActionTile(
             icon = Icons.Rounded.EditCalendar,
-            label = "Edit",
+            label = "Cycle",
             tint = MaterialTheme.colorScheme.secondary,
             onClick = onEditWeek,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(0.85f)
         )
     }
 }
@@ -403,7 +553,13 @@ private fun EditCycleSavingsDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
-        title = { Text("Change Weekly Savings") },
+        shape = MaterialTheme.shapes.extraLarge,
+        title = {
+            Text(
+                text = "Change Weekly Savings",
+                style = MaterialTheme.typography.titleLarge
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 AmountInputField(
@@ -440,52 +596,4 @@ private fun EditCycleSavingsDialog(
             }
         }
     )
-}
-
-@Composable
-private fun QuickActionButton(
-    icon: ImageVector,
-    label: String,
-    tint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        color = cardContainerColor(),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(0.75.dp, cardBorderColor()),
-        modifier = modifier
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 9.dp, horizontal = 6.dp)
-        ) {
-            Surface(
-                color = tint.copy(alpha = 0.14f),
-                shape = CircleShape,
-                modifier = Modifier.size(24.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = tint,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(5.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                textAlign = TextAlign.Center,
-                maxLines = 2
-            )
-        }
-    }
 }

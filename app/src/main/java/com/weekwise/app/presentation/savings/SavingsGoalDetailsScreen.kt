@@ -1,6 +1,5 @@
 package com.weekwise.app.presentation.savings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,37 +9,31 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import com.weekwise.app.presentation.theme.screenContainerColor
-import com.weekwise.app.presentation.theme.cardContainerColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -49,8 +42,15 @@ import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.data.entity.SavingsTransactionEntity
 import com.weekwise.app.data.entity.SavingsTransactionType
 import com.weekwise.app.presentation.components.AmountInputField
+import com.weekwise.app.presentation.components.BentoCard
+import com.weekwise.app.presentation.components.BentoEyebrow
+import com.weekwise.app.presentation.components.BentoProgressBar
+import com.weekwise.app.presentation.components.BentoSectionHeader
 import com.weekwise.app.presentation.components.ConfirmDialog
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.cardBorderColor
+import com.weekwise.app.presentation.theme.hairlineDividerColor
+import com.weekwise.app.presentation.theme.screenContainerColor
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -123,7 +123,13 @@ fun SavingsGoalDetailsScreen(
         var editError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showEditDialog = false },
-            title = { Text("Edit Savings Goal") },
+            shape = MaterialTheme.shapes.extraLarge,
+            title = {
+                Text(
+                    text = "Edit Savings Goal",
+                    style = MaterialTheme.typography.titleLarge
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
@@ -134,6 +140,10 @@ fun SavingsGoalDetailsScreen(
                         },
                         label = { Text("Goal Name") },
                         singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedBorderColor = cardBorderColor()
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
                     AmountInputField(
@@ -163,7 +173,7 @@ fun SavingsGoalDetailsScreen(
                         onSuccess = { showEditDialog = false },
                         onError = { editError = it }
                     )
-                }) { Text("Save") }
+                }) { Text("Save", fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
                 TextButton(onClick = { showEditDialog = false }) { Text("Cancel") }
@@ -177,7 +187,13 @@ fun SavingsGoalDetailsScreen(
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
-                title = { Text(currentGoal?.name ?: "Savings Goal") },
+                title = {
+                    Text(
+                        text = currentGoal?.name ?: "Savings Goal",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -201,37 +217,33 @@ fun SavingsGoalDetailsScreen(
             else (currentGoal.currentBalanceMinor.toFloat() / currentGoal.targetAmountMinor.toFloat()).coerceIn(0f, 1f)
 
             LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
             ) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-                        border = BorderStroke(1.dp, extra.cardBorder),
-                        shape = MaterialTheme.shapes.large
+                    BentoCard(
+                        shape = MaterialTheme.shapes.large,
+                        contentPadding = PaddingValues(14.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
-                            modifier = Modifier.padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text("Current Balance", style = MaterialTheme.typography.labelLarge)
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            BentoEyebrow(
+                                text = "Current Balance",
+                                dotColor = MaterialTheme.colorScheme.secondary
+                            )
                             Text(
                                 text = CurrencyFormatter.format(currentGoal.currentBalanceMinor, uiState.currencyCode),
-                                style = MaterialTheme.typography.displaySmall,
+                                style = MaterialTheme.typography.displayMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.secondary
                             )
-                            LinearProgressIndicator(
-                                progress = { progress },
+                            BentoProgressBar(
+                                progress = progress,
                                 color = MaterialTheme.colorScheme.secondary,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(10.dp)
-                                    .clip(RoundedCornerShape(50))
+                                height = 8.dp
                             )
                             Text(
                                 text = "${(progress * 100f).roundToInt()}% of ${
@@ -242,37 +254,60 @@ fun SavingsGoalDetailsScreen(
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Button(
                                     onClick = { onAddTransaction(accountId, false) },
-                                    modifier = Modifier.weight(1f)
-                                ) { Text("Deposit") }
+                                    shape = MaterialTheme.shapes.medium,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(42.dp)
+                                ) { Text("Deposit", fontWeight = FontWeight.SemiBold) }
                                 OutlinedButton(
                                     onClick = { onAddTransaction(accountId, true) },
-                                    modifier = Modifier.weight(1f)
-                                ) { Text("Withdraw") }
+                                    shape = MaterialTheme.shapes.medium,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(42.dp)
+                                ) { Text("Withdraw", fontWeight = FontWeight.SemiBold) }
                             }
                         }
                     }
                 }
 
                 item {
-                    Text("History", style = MaterialTheme.typography.titleMedium)
+                    BentoSectionHeader(title = "History")
                 }
 
-                items(transactions, key = { it.id }) { tx ->
-                    val isUserDeletable = tx.type != SavingsTransactionType.ALLOCATION &&
-                        tx.type != SavingsTransactionType.ROLLOVER &&
-                        tx.sourceTransactionId == null &&
-                        tx.budgetCycleId == null
-                    SavingsTransactionRow(
-                        tx = tx,
-                        currencyCode = uiState.currencyCode,
-                        onDelete = if (isUserDeletable) {
-                            { deletingTx = tx }
-                        } else null
-                    )
+                if (transactions.isNotEmpty()) {
+                    item {
+                        BentoCard(
+                            contentPadding = PaddingValues(vertical = 4.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            transactions.forEachIndexed { idx, tx ->
+                                val isUserDeletable = tx.type != SavingsTransactionType.ALLOCATION &&
+                                    tx.type != SavingsTransactionType.ROLLOVER &&
+                                    tx.sourceTransactionId == null &&
+                                    tx.budgetCycleId == null
+                                SavingsTransactionRow(
+                                    tx = tx,
+                                    currencyCode = uiState.currencyCode,
+                                    inGroup = true,
+                                    onDelete = if (isUserDeletable) {
+                                        { deletingTx = tx }
+                                    } else null
+                                )
+                                if (idx < transactions.lastIndex) {
+                                    HorizontalDivider(
+                                        thickness = 0.5.dp,
+                                        color = hairlineDividerColor(),
+                                        modifier = Modifier.padding(horizontal = 14.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
