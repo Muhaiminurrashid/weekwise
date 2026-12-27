@@ -16,12 +16,16 @@ import com.weekwise.app.domain.model.CycleMetrics
 import com.weekwise.app.domain.model.RolloverOption
 import com.weekwise.app.domain.usecase.CycleRolloverUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -68,10 +72,12 @@ class CyclesViewModel @Inject constructor(
         transactionRepository.observeAll(),
         preferencesDataStore.preferences
     ) { cycles, allTxs, prefs ->
+        val expensesByCycle = allTxs
+            .filter { it.transaction.type == com.weekwise.app.data.entity.TransactionType.EXPENSE }
+            .groupBy { it.transaction.budgetCycleId }
+            .mapValues { (_, list) -> list.sumOf { it.transaction.amountMinor } }
         val items = cycles.map { cycle ->
-            val expenses = allTxs
-                .filter { it.transaction.budgetCycleId == cycle.id && it.transaction.type == com.weekwise.app.data.entity.TransactionType.EXPENSE }
-                .sumOf { it.transaction.amountMinor }
+            val expenses = expensesByCycle[cycle.id] ?: 0L
             val available = max(0L, cycle.initialSpendingBudgetMinor + cycle.carryForwardMinor + cycle.extraBudgetAllocationMinor)
             CycleSummaryItem(
                 cycle = cycle,
@@ -80,14 +86,16 @@ class CyclesViewModel @Inject constructor(
             )
         }
         CyclesUiState(cycles = items, currencyCode = prefs.currencyCode)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CyclesUiState())
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CyclesUiState())
 
     val savingsAccounts: StateFlow<List<SavingsAccountSummary>> =
         savingsRepository.observeAccountSummaries()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val currencyCode: StateFlow<String> = preferencesDataStore.preferences
-        .combine(MutableStateFlow(Unit)) { prefs, _ -> prefs.currencyCode }
+        .map { it.currencyCode }
+        .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "BDT")
 
     private val _newCycleForm = MutableStateFlow(NewCycleFormState())

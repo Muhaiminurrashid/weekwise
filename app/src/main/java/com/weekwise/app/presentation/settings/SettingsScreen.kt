@@ -82,7 +82,6 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
-    val statusMsg by viewModel.statusMessage.collectAsStateWithLifecycle()
     val extra = LocalExtraColors.current
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -103,10 +102,9 @@ fun SettingsScreen(
         )
     }
 
-    LaunchedEffect(statusMsg) {
-        if (statusMsg != null) {
-            snackbarHostState.showSnackbar(statusMsg!!)
-            viewModel.clearStatusMessage()
+    LaunchedEffect(viewModel) {
+        viewModel.statusMessages.collect { msg ->
+            snackbarHostState.showSnackbar(msg)
         }
     }
 

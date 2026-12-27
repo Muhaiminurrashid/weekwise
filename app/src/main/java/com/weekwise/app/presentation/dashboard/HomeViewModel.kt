@@ -3,6 +3,7 @@ package com.weekwise.app.presentation.dashboard
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.weekwise.app.core.util.CurrencyFormatter
+import com.weekwise.app.core.util.DateTicker
 import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.data.entity.CycleStatus
 import com.weekwise.app.data.entity.TransactionWithCategory
@@ -13,13 +14,17 @@ import com.weekwise.app.data.repository.TransactionRepository
 import com.weekwise.app.domain.calculation.FinancialCalculator
 import com.weekwise.app.domain.model.CycleMetrics
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -41,9 +46,7 @@ data class HomeUiState(
     val isLoading: Boolean = true,
     val preferences: UserPreferences = UserPreferences(),
     val metrics: CycleMetrics? = null,
-    val recentTransactions: List<TransactionWithCategory> = emptyList(),
-    val editSavingsDialog: EditSavingsDialogState = EditSavingsDialogState(),
-    val editCycleDialog: EditCycleDialogState = EditCycleDialogState()
+    val recentTransactions: List<TransactionWithCategory> = emptyList()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -51,39 +54,37 @@ data class HomeUiState(
 class HomeViewModel @Inject constructor(
     private val budgetRepository: BudgetRepository,
     transactionRepository: TransactionRepository,
-    preferencesDataStore: UserPreferencesDataStore
+    preferencesDataStore: UserPreferencesDataStore,
+    dateTicker: DateTicker
 ) : ViewModel() {
 
     private val _dialogState = MutableStateFlow(EditSavingsDialogState())
+    val editSavingsDialog: StateFlow<EditSavingsDialogState> = _dialogState.asStateFlow()
+
     private val _editCycleDialogState = MutableStateFlow(EditCycleDialogState())
+    val editCycleDialog: StateFlow<EditCycleDialogState> = _editCycleDialogState.asStateFlow()
 
     private val activeCycleTransactionsFlow = budgetRepository.observeActiveCycle()
         .flatMapLatest { cycle ->
             if (cycle == null) {
                 flowOf(null to emptyList())
             } else {
-                transactionRepository.observeByCycle(cycle.id).combine(flowOf(cycle)) { txs, c ->
-                    c to txs
-                }
+                transactionRepository.observeByCycle(cycle.id).map { txs -> cycle to txs }
             }
         }
 
     val uiState: StateFlow<HomeUiState> = combine(
         preferencesDataStore.preferences,
         activeCycleTransactionsFlow,
-        _dialogState,
-        _editCycleDialogState
-    ) { prefs, (cycle, transactions), dialogState, editCycleState ->
+        dateTicker.todayEpochDay
+    ) { prefs, (cycle, transactions), today ->
         if (cycle == null) {
             HomeUiState(
                 isLoading = false,
                 preferences = prefs,
-                metrics = null,
-                editSavingsDialog = EditSavingsDialogState(),
-                editCycleDialog = EditCycleDialogState()
+                metrics = null
             )
         } else {
-            val today = DateUtils.todayEpochDay()
             val metrics = FinancialCalculator.calculateCycleMetrics(
                 cycle = cycle,
                 transactions = transactions,
@@ -94,16 +95,15 @@ class HomeViewModel @Inject constructor(
                 isLoading = false,
                 preferences = prefs,
                 metrics = metrics,
-                recentTransactions = transactions.take(5),
-                editSavingsDialog = dialogState,
-                editCycleDialog = editCycleState
+                recentTransactions = transactions.take(5)
             )
         }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = HomeUiState(isLoading = true)
-    )
+    }.flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = HomeUiState(isLoading = true)
+        )
 
     fun openEditSavingsDialog() {
         _dialogState.value = EditSavingsDialogState(isOpen = true)

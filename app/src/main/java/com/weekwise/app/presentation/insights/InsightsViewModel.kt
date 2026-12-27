@@ -3,6 +3,7 @@ package com.weekwise.app.presentation.insights
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.weekwise.app.core.util.CurrencyFormatter
+import com.weekwise.app.core.util.DateTicker
 import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.data.entity.SavingsTransactionType
 import com.weekwise.app.data.entity.TransactionType
@@ -14,10 +15,12 @@ import com.weekwise.app.domain.calculation.FinancialCalculator
 import com.weekwise.app.domain.model.InsightsSnapshot
 import com.weekwise.app.domain.model.WeeklyReportData
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -40,14 +43,16 @@ class InsightsViewModel @Inject constructor(
     private val budgetRepository: BudgetRepository,
     private val transactionRepository: TransactionRepository,
     private val savingsRepository: SavingsRepository,
-    private val preferencesDataStore: UserPreferencesDataStore
+    private val preferencesDataStore: UserPreferencesDataStore,
+    private val dateTicker: DateTicker
 ) : ViewModel() {
 
     val uiState: StateFlow<InsightsUiState> = combine(
         budgetRepository.observeAllCycles(),
         transactionRepository.observeAll(),
-        preferencesDataStore.preferences
-    ) { allCycles, allTxs, prefs ->
+        preferencesDataStore.preferences,
+        dateTicker.todayEpochDay
+    ) { allCycles, allTxs, prefs, today ->
         val active = allCycles.firstOrNull { it.status == com.weekwise.app.data.entity.CycleStatus.ACTIVE }
             ?: allCycles.firstOrNull()
 
@@ -58,12 +63,12 @@ class InsightsViewModel @Inject constructor(
             val metrics = FinancialCalculator.calculateCycleMetrics(
                 cycle = active,
                 transactions = cycleTxs,
-                todayEpochDay = DateUtils.todayEpochDay(),
+                todayEpochDay = today,
                 currencyCode = prefs.currencyCode
             )
             val daily = FinancialCalculator.buildDailySpendingSeries(active, cycleTxs)
             val categories = FinancialCalculator.buildCategoryBreakdown(cycleTxs, TransactionType.EXPENSE)
-            val activeDays = daily.filter { it.epochDay <= DateUtils.todayEpochDay() }
+            val activeDays = daily.filter { it.epochDay <= today }
             val highest = activeDays.maxByOrNull { it.amountMinor }
             val lowest = activeDays.minByOrNull { it.amountMinor }
 
@@ -91,15 +96,17 @@ class InsightsViewModel @Inject constructor(
                 currencyCode = prefs.currencyCode
             )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), InsightsUiState())
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), InsightsUiState())
 
     fun observeWeeklyReport(cycleId: Long?): Flow<Pair<WeeklyReportData?, String>> {
         return combine(
             budgetRepository.observeAllCycles(),
             transactionRepository.observeAll(),
             savingsRepository.observeAllTransactions(),
-            preferencesDataStore.preferences
-        ) { allCycles, allTxs, savingsTxs, prefs ->
+            preferencesDataStore.preferences,
+            dateTicker.todayEpochDay
+        ) { allCycles, allTxs, savingsTxs, prefs, today ->
             val targetCycle = if (cycleId != null && cycleId > 0L) {
                 allCycles.firstOrNull { it.id == cycleId }
             } else {
@@ -114,7 +121,7 @@ class InsightsViewModel @Inject constructor(
                 val metrics = FinancialCalculator.calculateCycleMetrics(
                     cycle = targetCycle,
                     transactions = cycleTxs,
-                    todayEpochDay = DateUtils.todayEpochDay(),
+                    todayEpochDay = today,
                     currencyCode = prefs.currencyCode
                 )
                 val daily = FinancialCalculator.buildDailySpendingSeries(targetCycle, cycleTxs)
@@ -143,7 +150,7 @@ class InsightsViewModel @Inject constructor(
                     transactions = cycleTxs
                 ) to prefs.currencyCode
             }
-        }
+        }.flowOn(Dispatchers.Default)
     }
 
     fun formatShareableReport(report: WeeklyReportData, currencyCode: String): String {

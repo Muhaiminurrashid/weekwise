@@ -67,21 +67,8 @@ fun TransactionHistoryScreen(
 ) {
     val state by viewModel.historyUiState.collectAsStateWithLifecycle()
     val extra = LocalExtraColors.current
-
-    val (filteredExpenseMinor, filteredIncomeMinor) = remember(state.groupedByDate) {
-        var exp = 0L
-        var inc = 0L
-        state.groupedByDate.values.forEach { list ->
-            list.forEach { item ->
-                if (item.transaction.type == TransactionType.EXPENSE) {
-                    exp += item.transaction.amountMinor
-                } else {
-                    inc += item.transaction.amountMinor
-                }
-            }
-        }
-        exp to inc
-    }
+    val filteredExpenseMinor = state.filteredExpenseMinor
+    val filteredIncomeMinor = state.filteredIncomeMinor
 
     val containerColor = screenContainerColor()
     Scaffold(

@@ -108,7 +108,6 @@ fun ThemeSelectionScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
-    val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
     val extra = LocalExtraColors.current
     val snackbarHostState = remember { SnackbarHostState() }
     var selectedCategory by remember { mutableStateOf<ThemeCategory?>(null) }
@@ -135,10 +134,10 @@ fun ThemeSelectionScreen(
         }
     }
 
-    LaunchedEffect(statusMessage) {
-        val msg = statusMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg)
-        viewModel.clearStatusMessage()
+    LaunchedEffect(viewModel) {
+        viewModel.statusMessages.collect { msg ->
+            snackbarHostState.showSnackbar(msg)
+        }
     }
 
     val filteredPalettes = remember(selectedCategory) {
