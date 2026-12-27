@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Clear
@@ -242,48 +243,38 @@ fun TransactionHistoryScreen(
                     }
 
                     state.groupedByDate.forEach { (epochDay, dayTransactions) ->
-                        item(key = "group_$epochDay") {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 2.dp, vertical = 2.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    BentoEyebrow(text = DateUtils.formatRelativeDate(epochDay))
-                                    Text(
-                                        text = "${dayTransactions.size} ${if (dayTransactions.size == 1) "item" else "items"}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-
-                                BentoCard(
-                                    contentPadding = PaddingValues(vertical = 4.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    dayTransactions.forEachIndexed { idx, item ->
-                                        TransactionRow(
-                                            item = item,
-                                            currencyCode = state.currencyCode,
-                                            inGroup = true,
-                                            onClick = { onTransactionClick(item.transaction.id) }
-                                        )
-                                        if (idx < dayTransactions.lastIndex) {
-                                            HorizontalDivider(
-                                                thickness = 0.5.dp,
-                                                color = hairlineDividerColor(),
-                                                modifier = Modifier.padding(horizontal = 14.dp)
-                                            )
-                                        }
-                                    }
-                                }
+                        item(key = "header_$epochDay") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 2.dp, vertical = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                BentoEyebrow(text = DateUtils.formatRelativeDate(epochDay))
+                                Text(
+                                    text = "${dayTransactions.size} ${if (dayTransactions.size == 1) "item" else "items"}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
+                        }
+
+                        items(
+                            items = dayTransactions,
+                            key = { "tx_${it.transaction.id}" }
+                        ) { item ->
+                            TransactionRow(
+                                item = item,
+                                currencyCode = state.currencyCode,
+                                inGroup = false,
+                                onClick = { onTransactionClick(item.transaction.id) },
+                                modifier = Modifier.animateItem()
+                            )
                         }
                     }
 
-                    item { Spacer(modifier = Modifier.height(8.dp)) }
+                    item(key = "bottom_spacer") { Spacer(modifier = Modifier.height(8.dp)) }
                 }
             }
         }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
@@ -256,7 +257,7 @@ fun SavingsGoalDetailsScreen(
                     .fillMaxSize()
                     .padding(padding)
             ) {
-                item {
+                item(key = "goal_hero") {
                     BentoCard(
                         shape = MaterialTheme.shapes.large,
                         contentPadding = PaddingValues(14.dp),
@@ -308,37 +309,41 @@ fun SavingsGoalDetailsScreen(
                     }
                 }
 
-                item {
+                item(key = "history_header") {
                     BentoSectionHeader(title = "History")
                 }
 
-                if (transactions.isNotEmpty()) {
-                    item {
+                if (transactions.isEmpty()) {
+                    item(key = "history_empty") {
                         BentoCard(
-                            contentPadding = PaddingValues(vertical = 4.dp),
+                            contentPadding = PaddingValues(18.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            transactions.forEachIndexed { idx, tx ->
-                                val isUserDeletable = tx.type != SavingsTransactionType.ALLOCATION &&
-                                    tx.type != SavingsTransactionType.ROLLOVER &&
-                                    tx.sourceTransactionId == null &&
-                                    tx.budgetCycleId == null
-                                SavingsTransactionRow(
-                                    tx = tx,
-                                    currencyCode = uiState.currencyCode,
-                                    inGroup = true,
-                                    onDelete = if (isUserDeletable) {
-                                        { deletingTx = tx }
-                                    } else null
-                                )
-                                if (idx < transactions.lastIndex) {
-                                    HorizontalDivider(
-                                        thickness = 0.5.dp,
-                                        color = hairlineDividerColor(),
-                                        modifier = Modifier.padding(horizontal = 14.dp)
-                                    )
-                                }
-                            }
+                            Text(
+                                text = "No transactions for this goal yet.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+                    items(
+                        items = transactions,
+                        key = { "stx_${it.id}" }
+                    ) { tx ->
+                        val isUserDeletable = tx.type != SavingsTransactionType.ALLOCATION &&
+                            tx.type != SavingsTransactionType.ROLLOVER &&
+                            tx.sourceTransactionId == null &&
+                            tx.budgetCycleId == null
+                        Box(modifier = Modifier.animateItem()) {
+                            SavingsTransactionRow(
+                                tx = tx,
+                                currencyCode = uiState.currencyCode,
+                                inGroup = false,
+                                onDelete = if (isUserDeletable) {
+                                    { deletingTx = tx }
+                                } else null
+                            )
                         }
                     }
                 }

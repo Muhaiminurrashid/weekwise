@@ -1,5 +1,6 @@
 package com.weekwise.app.domain.model
 
+import androidx.compose.runtime.Immutable
 import com.weekwise.app.data.entity.BudgetCycleEntity
 import com.weekwise.app.data.entity.CategoryEntity
 import com.weekwise.app.data.entity.TransactionWithCategory
@@ -16,6 +17,7 @@ enum class RolloverOption {
     KEEP_SEPARATE
 }
 
+@Immutable
 data class CycleMetrics(
     val cycle: BudgetCycleEntity,
     val totalIncomeMinor: Long,
@@ -41,12 +43,14 @@ data class CycleMetrics(
     val isCycleEnded: Boolean
 )
 
+@Immutable
 data class DailySpendingPoint(
     val epochDay: Long,
     val dayLabel: String,
     val amountMinor: Long
 )
 
+@Immutable
 data class CategoryBreakdown(
     val category: CategoryEntity,
     val totalAmountMinor: Long,
@@ -54,6 +58,7 @@ data class CategoryBreakdown(
     val transactionCount: Int
 )
 
+@Immutable
 data class InsightsSnapshot(
     val metrics: CycleMetrics?,
     val dailySpending: List<DailySpendingPoint>,
@@ -65,6 +70,7 @@ data class InsightsSnapshot(
     val expenseDeltaPercentage: Double?
 )
 
+@Immutable
 data class WeeklyReportData(
     val metrics: CycleMetrics,
     val dailySpending: List<DailySpendingPoint>,

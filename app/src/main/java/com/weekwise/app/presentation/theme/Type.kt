@@ -83,19 +83,22 @@ fun typographyFor(fontStyle: FontStyle): Typography {
             fontFamily = family,
             fontWeight = FontWeight.Normal,
             fontSize = 14.sp,
-            lineHeight = 20.sp
+            lineHeight = 20.sp,
+            fontFeatureSettings = "tnum"
         ),
         bodyMedium = TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.Normal,
             fontSize = 13.sp,
-            lineHeight = 18.sp
+            lineHeight = 18.sp,
+            fontFeatureSettings = "tnum"
         ),
         bodySmall = TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.Normal,
             fontSize = 11.5.sp,
-            lineHeight = 15.sp
+            lineHeight = 15.sp,
+            fontFeatureSettings = "tnum"
         ),
         labelLarge = TextStyle(
             fontFamily = family,
@@ -116,9 +119,9 @@ fun typographyFor(fontStyle: FontStyle): Typography {
         labelSmall = TextStyle(
             fontFamily = family,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 9.5.sp,
-            lineHeight = 12.sp,
-            letterSpacing = 0.5.sp,
+            fontSize = 11.sp,
+            lineHeight = 13.sp,
+            letterSpacing = 0.4.sp,
             fontFeatureSettings = "tnum"
         )
     )
