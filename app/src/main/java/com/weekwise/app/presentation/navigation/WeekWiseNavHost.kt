@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -53,6 +54,7 @@ import com.weekwise.app.presentation.settings.SettingsScreen
 import com.weekwise.app.presentation.settings.ThemeSelectionScreen
 import com.weekwise.app.presentation.splash.SplashScreen
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.LocalHasCustomBackground
 import com.weekwise.app.presentation.transactions.AddExpenseScreen
 import com.weekwise.app.presentation.transactions.AddIncomeScreen
 import com.weekwise.app.presentation.transactions.TransactionDetailsScreen
@@ -78,6 +80,7 @@ fun WeekWiseNavHost() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val extra = LocalExtraColors.current
+    val hasCustomBackground = LocalHasCustomBackground.current
 
     val showBottomBar = currentRoute in setOf(
         Screen.Home.route,
@@ -87,13 +90,18 @@ fun WeekWiseNavHost() {
     )
 
     Scaffold(
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (showBottomBar) {
                 Column {
                     HorizontalDivider(thickness = 0.5.dp, color = extra.cardBorder)
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (hasCustomBackground) {
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
                         tonalElevation = 0.dp
                     ) {
                         bottomNavItems.forEach { item ->

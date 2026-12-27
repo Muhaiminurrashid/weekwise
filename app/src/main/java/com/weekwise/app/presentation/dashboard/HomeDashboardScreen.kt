@@ -64,6 +64,8 @@ import com.weekwise.app.presentation.components.EmptyStateView
 import com.weekwise.app.presentation.components.TransactionRow
 import com.weekwise.app.presentation.cycles.EditBudgetCycleDialog
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.cardContainerColor
+import com.weekwise.app.presentation.theme.screenContainerColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -124,12 +126,13 @@ fun HomeDashboardScreen(
         )
     }
 
+    val containerColor = screenContainerColor()
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = containerColor,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = containerColor
                 ),
                 title = {
                     Column {
@@ -299,7 +302,7 @@ fun HomeDashboardScreen(
                         item {
                             Card(
                                 colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surface
+                                    containerColor = cardContainerColor()
                                 ),
                                 border = BorderStroke(0.5.dp, extra.cardBorder),
                                 shape = MaterialTheme.shapes.medium
@@ -448,7 +451,7 @@ private fun QuickActionButton(
     val extra = LocalExtraColors.current
     Surface(
         onClick = onClick,
-        color = MaterialTheme.colorScheme.surface,
+        color = cardContainerColor(),
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(0.5.dp, extra.cardBorder),
         modifier = modifier

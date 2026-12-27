@@ -31,6 +31,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import com.weekwise.app.presentation.theme.screenContainerColor
+import com.weekwise.app.presentation.theme.cardContainerColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -168,9 +171,12 @@ fun SavingsGoalDetailsScreen(
         )
     }
 
+    val containerColor = screenContainerColor()
     Scaffold(
+        containerColor = containerColor,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
                 title = { Text(currentGoal?.name ?: "Savings Goal") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -203,7 +209,7 @@ fun SavingsGoalDetailsScreen(
             ) {
                 item {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
                         border = BorderStroke(1.dp, extra.cardBorder),
                         shape = MaterialTheme.shapes.large
                     ) {

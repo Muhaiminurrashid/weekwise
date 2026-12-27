@@ -1,5 +1,6 @@
 package com.weekwise.app.presentation.settings
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.weekwise.app.core.util.CurrencyFormatter
@@ -7,6 +8,7 @@ import com.weekwise.app.data.entity.CategoryEntity
 import com.weekwise.app.data.entity.IncomeSourceEntity
 import com.weekwise.app.data.entity.TransactionType
 import com.weekwise.app.data.notifications.ReminderScheduler
+import com.weekwise.app.data.preferences.CustomBackgroundStorage
 import com.weekwise.app.data.preferences.UserPreferences
 import com.weekwise.app.data.preferences.UserPreferencesDataStore
 import com.weekwise.app.data.repository.BackupRepository
@@ -16,6 +18,7 @@ import com.weekwise.app.domain.model.CornerStyle
 import com.weekwise.app.domain.model.FontStyle
 import com.weekwise.app.domain.model.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +31,7 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val preferencesDataStore: UserPreferencesDataStore,
+    private val customBackgroundStorage: CustomBackgroundStorage,
     private val categoryRepository: CategoryRepository,
     private val backupRepository: BackupRepository,
     private val reminderScheduler: ReminderScheduler
@@ -44,6 +48,8 @@ class SettingsViewModel @Inject constructor(
 
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
+
+    private var backgroundJob: Job? = null
 
     fun clearStatusMessage() {
         _statusMessage.value = null
@@ -105,9 +111,47 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun resetAppearanceDefaults() {
+    fun setCustomBackground(uri: Uri) {
+        backgroundJob?.cancel()
+        backgroundJob = viewModelScope.launch {
+            customBackgroundStorage.replaceFromUri(uri) { fileName ->
+                preferencesDataStore.setCustomBackground(fileName, enabled = true)
+            }
+                .onSuccess {
+                    _statusMessage.value = "Custom background updated"
+                }
+                .onFailure { err ->
+                    _statusMessage.value = err.message ?: "Could not load selected image"
+                }
+        }
+    }
+
+    fun setCustomBackgroundEnabled(enabled: Boolean) {
         viewModelScope.launch {
+            preferencesDataStore.setCustomBackgroundEnabled(enabled)
+        }
+    }
+
+    fun setCustomBackgroundDimAlpha(alpha: Float) {
+        viewModelScope.launch {
+            preferencesDataStore.setCustomBackgroundDimAlpha(alpha)
+        }
+    }
+
+    fun clearCustomBackground() {
+        backgroundJob?.cancel()
+        backgroundJob = viewModelScope.launch {
+            preferencesDataStore.setCustomBackground(null, enabled = false)
+            customBackgroundStorage.clearAll()
+            _statusMessage.value = "Custom background removed"
+        }
+    }
+
+    fun resetAppearanceDefaults() {
+        backgroundJob?.cancel()
+        backgroundJob = viewModelScope.launch {
             preferencesDataStore.resetAppearanceDefaults()
+            customBackgroundStorage.clearAll()
             _statusMessage.value = "Appearance reset to default"
         }
     }
@@ -223,6 +267,7 @@ class SettingsViewModel @Inject constructor(
     fun resetAllData(onResetDone: () -> Unit) {
         viewModelScope.launch {
             backupRepository.resetAllData()
+            customBackgroundStorage.clearAll()
             reminderScheduler.cancelReminders()
             onResetDone()
         }

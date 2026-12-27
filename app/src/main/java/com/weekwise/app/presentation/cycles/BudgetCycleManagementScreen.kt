@@ -31,6 +31,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import com.weekwise.app.presentation.theme.screenContainerColor
+import com.weekwise.app.presentation.theme.cardContainerColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -118,9 +121,12 @@ fun BudgetCycleManagementScreen(
         )
     }
 
+    val containerColor = screenContainerColor()
     Scaffold(
+        containerColor = containerColor,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
                 title = { Text("Budget Cycles") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -170,7 +176,7 @@ fun BudgetCycleManagementScreen(
                     val isActive = item.cycle.status == CycleStatus.ACTIVE
                     Card(
                         onClick = { onCycleClick(item.cycle.id) },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
                         border = BorderStroke(
                             1.dp,
                             if (isActive) MaterialTheme.colorScheme.primary else extra.cardBorder

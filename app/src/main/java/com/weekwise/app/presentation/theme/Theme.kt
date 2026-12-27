@@ -49,6 +49,26 @@ val LocalExtraColors = staticCompositionLocalOf {
     )
 }
 
+val LocalHasCustomBackground = staticCompositionLocalOf { false }
+
+@Composable
+fun screenContainerColor(): Color {
+    return if (LocalHasCustomBackground.current) {
+        Color.Transparent
+    } else {
+        MaterialTheme.colorScheme.background
+    }
+}
+
+@Composable
+fun cardContainerColor(): Color {
+    return if (LocalHasCustomBackground.current) {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+}
+
 @Composable
 fun WeekWiseTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -56,6 +76,7 @@ fun WeekWiseTheme(
     useAmoledBlack: Boolean = false,
     cornerStyle: CornerStyle = CornerStyle.BALANCED,
     fontStyle: FontStyle = FontStyle.SANS,
+    hasCustomBackground: Boolean = false,
     updateSystemBars: Boolean = true,
     content: @Composable () -> Unit
 ) {
@@ -85,7 +106,10 @@ fun WeekWiseTheme(
         }
     }
 
-    CompositionLocalProvider(LocalExtraColors provides extraColors) {
+    CompositionLocalProvider(
+        LocalExtraColors provides extraColors,
+        LocalHasCustomBackground provides hasCustomBackground
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typographyFor(fontStyle),

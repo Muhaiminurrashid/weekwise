@@ -33,6 +33,8 @@ class UserPreferencesDataStoreTest {
         dataStore.setUseAmoledBlack(true)
         dataStore.setCornerStyle(CornerStyle.ROUNDED)
         dataStore.setFontStyle(FontStyle.SERIF)
+        dataStore.setCustomBackground("bg_123.gif", enabled = true)
+        dataStore.setCustomBackgroundDimAlpha(0.70f)
 
         val updated = dataStore.preferences.first()
         assertThat(updated.themeMode).isEqualTo(ThemeMode.DARK)
@@ -40,6 +42,12 @@ class UserPreferencesDataStoreTest {
         assertThat(updated.useAmoledBlack).isTrue()
         assertThat(updated.cornerStyle).isEqualTo(CornerStyle.ROUNDED)
         assertThat(updated.fontStyle).isEqualTo(FontStyle.SERIF)
+        assertThat(updated.customBackgroundFileName).isEqualTo("bg_123.gif")
+        assertThat(updated.customBackgroundEnabled).isTrue()
+        assertThat(updated.customBackgroundDimAlpha).isWithin(0.001f).of(0.70f)
+
+        dataStore.setCustomBackgroundEnabled(false)
+        assertThat(dataStore.preferences.first().customBackgroundEnabled).isFalse()
 
         dataStore.resetAppearanceDefaults()
         val reset = dataStore.preferences.first()
@@ -48,5 +56,8 @@ class UserPreferencesDataStoreTest {
         assertThat(reset.useAmoledBlack).isFalse()
         assertThat(reset.cornerStyle).isEqualTo(CornerStyle.BALANCED)
         assertThat(reset.fontStyle).isEqualTo(FontStyle.SANS)
+        assertThat(reset.customBackgroundFileName).isNull()
+        assertThat(reset.customBackgroundEnabled).isFalse()
+        assertThat(reset.customBackgroundDimAlpha).isWithin(0.001f).of(0.55f)
     }
 }

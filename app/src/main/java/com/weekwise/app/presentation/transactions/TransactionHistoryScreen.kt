@@ -40,6 +40,7 @@ import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.data.entity.TransactionType
 import com.weekwise.app.presentation.components.EmptyStateView
 import com.weekwise.app.presentation.components.TransactionRow
+import com.weekwise.app.presentation.theme.screenContainerColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,12 +51,13 @@ fun TransactionHistoryScreen(
 ) {
     val state by viewModel.historyUiState.collectAsStateWithLifecycle()
 
+    val containerColor = screenContainerColor()
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = containerColor,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = containerColor
                 ),
                 title = { Text("Transactions", fontWeight = FontWeight.Bold) }
             )

@@ -42,6 +42,8 @@ import com.weekwise.app.presentation.components.EmptyStateView
 import com.weekwise.app.presentation.components.HealthBadge
 import com.weekwise.app.presentation.components.WeeklySpendingBarChart
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.cardContainerColor
+import com.weekwise.app.presentation.theme.screenContainerColor
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,12 +57,13 @@ fun InsightsDashboardScreen(
     val snapshot = state.snapshot
     val metrics = snapshot.metrics
 
+    val containerColor = screenContainerColor()
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = containerColor,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = containerColor
                 ),
                 title = { Text("Smart Insights", fontWeight = FontWeight.Bold) },
                 actions = {
@@ -96,7 +99,7 @@ fun InsightsDashboardScreen(
             ) {
                 item {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
                         border = BorderStroke(0.5.dp, extra.cardBorder),
                         shape = MaterialTheme.shapes.medium
                     ) {
@@ -164,7 +167,7 @@ fun InsightsDashboardScreen(
                         val delta = snapshot.expenseDeltaPercentage
                         val sign = if (delta >= 0) "+" else ""
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
                             border = BorderStroke(0.5.dp, extra.cardBorder),
                             shape = MaterialTheme.shapes.medium
                         ) {
@@ -200,7 +203,7 @@ fun InsightsDashboardScreen(
                 if (snapshot.categoryBreakdowns.isNotEmpty()) {
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
                             border = BorderStroke(0.5.dp, extra.cardBorder),
                             shape = MaterialTheme.shapes.medium
                         ) {
@@ -257,7 +260,7 @@ private fun MetricTile(
 ) {
     val extra = LocalExtraColors.current
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
         border = BorderStroke(0.5.dp, extra.cardBorder),
         shape = MaterialTheme.shapes.medium,
         modifier = modifier

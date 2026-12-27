@@ -1,5 +1,8 @@
 package com.weekwise.app.presentation.settings
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -23,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,9 +34,12 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,7 +47,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -48,6 +57,14 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
+import com.weekwise.app.presentation.theme.cardContainerColor
+import com.weekwise.app.presentation.theme.screenContainerColor
+import java.io.File
+import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,8 +79,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -97,6 +116,21 @@ fun ThemeSelectionScreen(
         ThemeMode.DARK -> true
     }
 
+    val backgroundPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            viewModel.setCustomBackground(uri)
+        }
+    }
+
+    val context = LocalContext.current
+    val backgroundFile = remember(prefs.customBackgroundFileName) {
+        prefs.customBackgroundFileName?.let { name ->
+            File(File(context.filesDir, "backgrounds"), name).takeIf { it.exists() && it.isFile }
+        }
+    }
+
     LaunchedEffect(statusMessage) {
         val msg = statusMessage ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(msg)
@@ -116,7 +150,7 @@ fun ThemeSelectionScreen(
             onDismissRequest = { showResetDialog = false },
             title = { Text("Reset appearance?") },
             text = {
-                Text("This will restore Ocean Blue, System brightness, Balanced corners, and Modern Sans typography.")
+                Text("This will restore Ocean Blue, System brightness, Balanced corners, Modern Sans typography, and remove any custom background.")
             },
             confirmButton = {
                 TextButton(
@@ -136,10 +170,13 @@ fun ThemeSelectionScreen(
         )
     }
 
+    val containerColor = screenContainerColor()
     Scaffold(
+        containerColor = containerColor,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
                 title = { Text("Appearance & Themes") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -255,7 +292,7 @@ fun ThemeSelectionScreen(
                     }
 
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
                         border = BorderStroke(1.dp, extra.cardBorder),
                         shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.alpha(if (isDarkActive) 1f else 0.6f)
@@ -293,6 +330,23 @@ fun ThemeSelectionScreen(
                         }
                     }
                 }
+            }
+
+            item {
+                CustomBackgroundCard(
+                    backgroundFile = backgroundFile,
+                    enabled = prefs.customBackgroundEnabled,
+                    dimAlpha = prefs.customBackgroundDimAlpha,
+                    borderColor = extra.cardBorder,
+                    onPickBackground = {
+                        backgroundPicker.launch(
+                            arrayOf("image/png", "image/gif", "image/jpeg", "image/webp")
+                        )
+                    },
+                    onToggleEnabled = viewModel::setCustomBackgroundEnabled,
+                    onDimAlphaChange = viewModel::setCustomBackgroundDimAlpha,
+                    onClearBackground = viewModel::clearCustomBackground
+                )
             }
 
             item {
@@ -374,7 +428,7 @@ private fun LiveThemePreviewCard(
     val heroEnd by animateColorAsState(targetValue = extra.heroEnd, label = "heroEnd")
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
         border = BorderStroke(1.dp, extra.cardBorder),
         shape = MaterialTheme.shapes.large
     ) {
@@ -482,7 +536,7 @@ private fun ThemePaletteCard(
 ) {
     val preview = palette.previewColors()
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
         border = BorderStroke(
             width = if (selected) 2.dp else 1.dp,
             color = if (selected) MaterialTheme.colorScheme.primary else borderColor
@@ -569,7 +623,7 @@ private fun ModeChoiceCard(
             containerColor = if (selected) {
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
             } else {
-                MaterialTheme.colorScheme.surface
+                cardContainerColor()
             }
         ),
         border = BorderStroke(
@@ -621,7 +675,7 @@ private fun CornerStyleCard(
             containerColor = if (selected) {
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
             } else {
-                MaterialTheme.colorScheme.surface
+                cardContainerColor()
             }
         ),
         border = BorderStroke(
@@ -678,7 +732,7 @@ private fun FontStyleCard(
             containerColor = if (selected) {
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
             } else {
-                MaterialTheme.colorScheme.surface
+                cardContainerColor()
             }
         ),
         border = BorderStroke(
@@ -716,6 +770,180 @@ private fun FontStyleCard(
                 overflow = TextOverflow.Ellipsis,
                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+@Composable
+private fun CustomBackgroundCard(
+    backgroundFile: File?,
+    enabled: Boolean,
+    dimAlpha: Float,
+    borderColor: Color,
+    onPickBackground: () -> Unit,
+    onToggleEnabled: (Boolean) -> Unit,
+    onDimAlphaChange: (Float) -> Unit,
+    onClearBackground: () -> Unit
+) {
+    val hasFile = backgroundFile != null
+    var draftDim by remember(dimAlpha) { mutableStateOf(dimAlpha) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionHeader(
+            title = "Custom Background",
+            subtitle = "Use a PNG, GIF, JPG, or WebP across the app"
+        )
+        Card(
+            colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
+            border = BorderStroke(1.dp, borderColor),
+            shape = MaterialTheme.shapes.medium
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (hasFile) {
+                                Modifier.toggleable(
+                                    value = enabled,
+                                    role = Role.Switch,
+                                    onValueChange = onToggleEnabled
+                                )
+                            } else {
+                                Modifier
+                            }
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .border(1.dp, borderColor, MaterialTheme.shapes.small)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (hasFile) {
+                            AsyncImage(
+                                model = backgroundFile,
+                                contentDescription = "Custom background preview",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Image,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = when {
+                                !hasFile -> "No background selected"
+                                enabled -> "Custom background active"
+                                else -> "Custom background paused"
+                            },
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = if (hasFile) {
+                                if (backgroundFile!!.extension.equals("gif", ignoreCase = true)) {
+                                    "Animated GIF · Saved locally"
+                                } else {
+                                    "Static image · Saved locally"
+                                }
+                            } else {
+                                "Supports animated GIF and PNG/JPG/WebP"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    if (hasFile) {
+                        Switch(
+                            checked = enabled,
+                            onCheckedChange = null
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (hasFile) {
+                        OutlinedButton(
+                            onClick = onPickBackground,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Change PNG / GIF")
+                        }
+                        TextButton(onClick = onClearBackground) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Remove")
+                        }
+                    } else {
+                        Button(
+                            onClick = onPickBackground,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Image,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Choose PNG / GIF")
+                        }
+                    }
+                }
+
+                if (hasFile) {
+                    val dimPercent = (draftDim * 100).roundToInt()
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Background Dimming",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            Text(
+                                text = "$dimPercent%",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Slider(
+                            value = draftDim,
+                            onValueChange = { draftDim = it },
+                            onValueChangeFinished = { onDimAlphaChange(draftDim) },
+                            valueRange = 0.15f..0.90f,
+                            modifier = Modifier.semantics {
+                                contentDescription = "Background dimming"
+                                stateDescription = "$dimPercent percent"
+                            }
+                        )
+                    }
+                }
+            }
         }
     }
 }

@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -30,6 +31,9 @@ data class UserPreferences(
     val useAmoledBlack: Boolean = false,
     val cornerStyle: CornerStyle = CornerStyle.BALANCED,
     val fontStyle: FontStyle = FontStyle.SANS,
+    val customBackgroundFileName: String? = null,
+    val customBackgroundEnabled: Boolean = false,
+    val customBackgroundDimAlpha: Float = 0.55f,
     val cycleStartDay: DayOfWeek = DayOfWeek.SATURDAY,
     val defaultCycleDurationDays: Int = 7,
     val defaultWeeklyIncomeMinor: Long = 150_000L,
@@ -53,6 +57,9 @@ class UserPreferencesDataStore @Inject constructor(
         val USE_AMOLED_BLACK = booleanPreferencesKey("use_amoled_black")
         val CORNER_STYLE = stringPreferencesKey("corner_style")
         val FONT_STYLE = stringPreferencesKey("font_style")
+        val CUSTOM_BACKGROUND_FILE_NAME = stringPreferencesKey("custom_background_file_name")
+        val CUSTOM_BACKGROUND_ENABLED = booleanPreferencesKey("custom_background_enabled")
+        val CUSTOM_BACKGROUND_DIM_ALPHA = floatPreferencesKey("custom_background_dim_alpha")
         val CYCLE_START_DAY = stringPreferencesKey("cycle_start_day")
         val CYCLE_DURATION_DAYS = intPreferencesKey("cycle_duration_days")
         val DEFAULT_WEEKLY_INCOME = longPreferencesKey("default_weekly_income_minor")
@@ -81,6 +88,9 @@ class UserPreferencesDataStore @Inject constructor(
             fontStyle = prefs[Keys.FONT_STYLE]?.let {
                 runCatching { FontStyle.valueOf(it) }.getOrDefault(FontStyle.SANS)
             } ?: FontStyle.SANS,
+            customBackgroundFileName = prefs[Keys.CUSTOM_BACKGROUND_FILE_NAME],
+            customBackgroundEnabled = prefs[Keys.CUSTOM_BACKGROUND_ENABLED] ?: false,
+            customBackgroundDimAlpha = (prefs[Keys.CUSTOM_BACKGROUND_DIM_ALPHA] ?: 0.55f).coerceIn(0.15f, 0.90f),
             cycleStartDay = prefs[Keys.CYCLE_START_DAY]?.let {
                 runCatching { DayOfWeek.valueOf(it) }.getOrDefault(DayOfWeek.SATURDAY)
             } ?: DayOfWeek.SATURDAY,
@@ -152,6 +162,30 @@ class UserPreferencesDataStore @Inject constructor(
         }
     }
 
+    suspend fun setCustomBackground(fileName: String?, enabled: Boolean = fileName != null) {
+        context.dataStore.edit { prefs ->
+            if (fileName == null) {
+                prefs.remove(Keys.CUSTOM_BACKGROUND_FILE_NAME)
+                prefs[Keys.CUSTOM_BACKGROUND_ENABLED] = false
+            } else {
+                prefs[Keys.CUSTOM_BACKGROUND_FILE_NAME] = fileName
+                prefs[Keys.CUSTOM_BACKGROUND_ENABLED] = enabled
+            }
+        }
+    }
+
+    suspend fun setCustomBackgroundEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.CUSTOM_BACKGROUND_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setCustomBackgroundDimAlpha(alpha: Float) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.CUSTOM_BACKGROUND_DIM_ALPHA] = alpha.coerceIn(0.15f, 0.90f)
+        }
+    }
+
     suspend fun resetAppearanceDefaults() {
         context.dataStore.edit { prefs ->
             prefs[Keys.THEME_MODE] = ThemeMode.SYSTEM.name
@@ -159,6 +193,9 @@ class UserPreferencesDataStore @Inject constructor(
             prefs[Keys.USE_AMOLED_BLACK] = false
             prefs[Keys.CORNER_STYLE] = CornerStyle.BALANCED.name
             prefs[Keys.FONT_STYLE] = FontStyle.SANS.name
+            prefs.remove(Keys.CUSTOM_BACKGROUND_FILE_NAME)
+            prefs[Keys.CUSTOM_BACKGROUND_ENABLED] = false
+            prefs[Keys.CUSTOM_BACKGROUND_DIM_ALPHA] = 0.55f
         }
     }
 

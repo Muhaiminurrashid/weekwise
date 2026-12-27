@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.cardContainerColor
+import com.weekwise.app.presentation.theme.screenContainerColor
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -47,7 +49,9 @@ fun OnboardingScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val extra = LocalExtraColors.current
 
-    Scaffold { padding ->
+    Scaffold(
+        containerColor = screenContainerColor()
+    ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -87,7 +91,7 @@ fun OnboardingScreen(
             }
 
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
                 border = BorderStroke(1.dp, extra.cardBorder),
                 shape = MaterialTheme.shapes.medium
             ) {
@@ -154,7 +158,7 @@ private fun FeatureHighlightCard(
 ) {
     val extra = LocalExtraColors.current
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
         border = BorderStroke(1.dp, extra.cardBorder),
         shape = MaterialTheme.shapes.medium
     ) {

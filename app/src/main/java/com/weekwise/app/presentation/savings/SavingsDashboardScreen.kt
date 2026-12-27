@@ -61,6 +61,8 @@ import com.weekwise.app.presentation.components.AmountInputField
 import com.weekwise.app.presentation.components.CategoryIconMapper
 import com.weekwise.app.presentation.components.EmptyStateView
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.cardContainerColor
+import com.weekwise.app.presentation.theme.screenContainerColor
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -86,12 +88,13 @@ fun SavingsDashboardScreen(
         )
     }
 
+    val containerColor = screenContainerColor()
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = containerColor,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = containerColor
                 ),
                 title = { Text("Savings", fontWeight = FontWeight.Bold) }
             )
@@ -249,7 +252,7 @@ private fun SavingsGoalCard(
 
     Card(
         onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
         border = BorderStroke(0.5.dp, extra.cardBorder),
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth()
@@ -329,7 +332,7 @@ fun SavingsTransactionRow(
     val extra = LocalExtraColors.current
     val isWithdrawal = tx.type == SavingsTransactionType.WITHDRAWAL
     Surface(
-        color = MaterialTheme.colorScheme.surface,
+        color = cardContainerColor(),
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(0.5.dp, extra.cardBorder),
         modifier = Modifier.fillMaxWidth()
