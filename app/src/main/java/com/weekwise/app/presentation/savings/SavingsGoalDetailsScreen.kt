@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -45,6 +46,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.data.entity.SavingsTransactionEntity
 import com.weekwise.app.data.entity.SavingsTransactionType
+import com.weekwise.app.presentation.components.AnimatedCircularProgressRing
+import com.weekwise.app.presentation.components.AnimatedCurrencyText
+import com.weekwise.app.presentation.components.GoalCelebrationOverlay
 import kotlinx.coroutines.flow.map
 import com.weekwise.app.presentation.components.AmountInputField
 import com.weekwise.app.presentation.components.BentoCard
@@ -258,53 +262,91 @@ fun SavingsGoalDetailsScreen(
                     .padding(padding)
             ) {
                 item(key = "goal_hero") {
+                    val isGoalReached = currentGoal.targetAmountMinor > 0L &&
+                        currentGoal.currentBalanceMinor >= currentGoal.targetAmountMinor
                     BentoCard(
                         shape = MaterialTheme.shapes.large,
                         contentPadding = PaddingValues(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            BentoEyebrow(
-                                text = "Current Balance",
-                                dotColor = MaterialTheme.colorScheme.secondary
-                            )
-                            Text(
-                                text = CurrencyFormatter.format(currentGoal.currentBalanceMinor, uiState.currencyCode),
-                                style = MaterialTheme.typography.displayMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                            BentoProgressBar(
-                                progress = progress,
-                                color = MaterialTheme.colorScheme.secondary,
-                                height = 8.dp
-                            )
-                            Text(
-                                text = "${(progress * 100f).roundToInt()}% of ${
-                                    CurrencyFormatter.format(currentGoal.targetAmountMinor, uiState.currencyCode)
-                                } target",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Button(
-                                    onClick = { onAddTransaction(accountId, false) },
-                                    shape = MaterialTheme.shapes.medium,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(42.dp)
-                                ) { Text("Deposit", fontWeight = FontWeight.SemiBold) }
-                                OutlinedButton(
-                                    onClick = { onAddTransaction(accountId, true) },
-                                    shape = MaterialTheme.shapes.medium,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(42.dp)
-                                ) { Text("Withdraw", fontWeight = FontWeight.SemiBold) }
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        BentoEyebrow(
+                                            text = "Current Balance",
+                                            dotColor = MaterialTheme.colorScheme.secondary
+                                        )
+                                        AnimatedCurrencyText(
+                                            amountMinor = currentGoal.currentBalanceMinor,
+                                            currencyCode = uiState.currencyCode,
+                                            style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.secondary
+                                        )
+                                        Text(
+                                            text = "${(progress * 100f).roundToInt()}% of ${
+                                                CurrencyFormatter.format(currentGoal.targetAmountMinor, uiState.currencyCode)
+                                            } target",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    AnimatedCircularProgressRing(
+                                        progress = progress,
+                                        color = if (isGoalReached) extra.success else MaterialTheme.colorScheme.secondary,
+                                        strokeWidth = 7.dp,
+                                        modifier = Modifier.size(64.dp)
+                                    ) {
+                                        Text(
+                                            text = "${(progress * 100f).roundToInt()}%",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isGoalReached) extra.success else MaterialTheme.colorScheme.secondary
+                                        )
+                                    }
+                                }
+                                BentoProgressBar(
+                                    progress = progress,
+                                    color = if (isGoalReached) extra.success else MaterialTheme.colorScheme.secondary,
+                                    height = 8.dp
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Button(
+                                        onClick = { onAddTransaction(accountId, false) },
+                                        shape = MaterialTheme.shapes.medium,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(42.dp)
+                                    ) { Text("Deposit", fontWeight = FontWeight.SemiBold) }
+                                    OutlinedButton(
+                                        onClick = { onAddTransaction(accountId, true) },
+                                        shape = MaterialTheme.shapes.medium,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(42.dp)
+                                    ) { Text("Withdraw", fontWeight = FontWeight.SemiBold) }
+                                }
                             }
+                            GoalCelebrationOverlay(
+                                trigger = isGoalReached,
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.primary,
+                                    MaterialTheme.colorScheme.secondary,
+                                    extra.success,
+                                    extra.warning
+                                ),
+                                modifier = Modifier.matchParentSize()
+                            )
                         }
                     }
                 }

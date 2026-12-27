@@ -1,5 +1,10 @@
 package com.weekwise.app.presentation.cycles
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -162,7 +167,11 @@ fun NewBudgetCycleSetupScreen(
                                 onClick = { viewModel.updateRolloverOption(RolloverOption.KEEP_SEPARATE) }
                             )
 
-                            if (form.rolloverOption == RolloverOption.ADD_TO_SAVINGS && savingsAccounts.isNotEmpty()) {
+                            AnimatedVisibility(
+                                visible = form.rolloverOption == RolloverOption.ADD_TO_SAVINGS && savingsAccounts.isNotEmpty(),
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut()
+                            ) {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     savingsAccounts.forEach { acc ->
                                         FilterChip(
@@ -231,7 +240,11 @@ fun NewBudgetCycleSetupScreen(
                             label = { Text("Custom") }
                         )
                     }
-                    if (customDurationSelected || form.durationDays !in listOf(7, 14, 30)) {
+                    AnimatedVisibility(
+                        visible = customDurationSelected || form.durationDays !in listOf(7, 14, 30),
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
                         val parsedDuration = form.durationText.toIntOrNull()
                         val isDurationInvalid = parsedDuration == null || parsedDuration !in 1..365
                         OutlinedTextField(

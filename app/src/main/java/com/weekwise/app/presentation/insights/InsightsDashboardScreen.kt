@@ -1,6 +1,11 @@
 package com.weekwise.app.presentation.insights
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,9 +33,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,6 +61,8 @@ import com.weekwise.app.presentation.components.EmptyStateView
 import com.weekwise.app.presentation.components.HealthBadge
 import com.weekwise.app.presentation.components.SquircleIconBadge
 import com.weekwise.app.presentation.components.WeeklySpendingBarChart
+import com.weekwise.app.presentation.components.WeekWiseMotion
+import com.weekwise.app.presentation.components.rememberReducedMotion
 import com.weekwise.app.presentation.theme.LocalExtraColors
 import com.weekwise.app.presentation.theme.bentoTintedSurfaceColor
 import com.weekwise.app.presentation.theme.cardBorderColor
@@ -239,12 +255,15 @@ fun InsightsDashboardScreen(
                         )
 
                         val delta = snapshot.expenseDeltaPercentage
+                        val prevExpenses = snapshot.previousCycleExpensesMinor
                         if (delta != null) {
                             val sign = if (delta >= 0) "+" else ""
                             BentoStatTile(
                                 eyebrow = "vs. Last Week",
                                 value = "$sign${delta.roundToInt()}%",
-                                sublabel = if (delta > 0) "Higher spending" else "Lower spending",
+                                sublabel = prevExpenses?.let {
+                                    "Prev: ${CurrencyFormatter.format(it, currency)}"
+                                } ?: if (delta > 0) "Higher spending" else "Lower spending",
                                 accentColor = if (delta > 0) extra.danger else extra.success,
                                 valueColor = if (delta > 0) extra.danger else extra.success,
                                 modifier = Modifier.weight(1f)
@@ -264,36 +283,158 @@ fun InsightsDashboardScreen(
                     }
                 }
 
+                // Bento Row 3b: Lowest Day + Top Category
+                if (snapshot.lowestSpendingDay != null || snapshot.topCategory != null) {
+                    item(key = "insights_highlights") {
+                        BentoRow(spacing = 8.dp) {
+                            snapshot.lowestSpendingDay?.let { low ->
+                                BentoStatTile(
+                                    eyebrow = "Lowest Day",
+                                    value = CurrencyFormatter.format(low.amountMinor, currency),
+                                    sublabel = low.dayLabel,
+                                    accentColor = extra.success,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            snapshot.topCategory?.let { top ->
+                                val topColor = CategoryIconMapper.colorFor(
+                                    top.category.colorHex,
+                                    MaterialTheme.colorScheme.primary
+                                )
+                                BentoStatTile(
+                                    eyebrow = "Top Category",
+                                    value = top.category.name,
+                                    sublabel = "${top.percentage.roundToInt()}% · ${
+                                        CurrencyFormatter.format(top.totalAmountMinor, currency)
+                                    }",
+                                    accentColor = topColor,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // Bento Row 4: Weekly Spending Bar Chart
-                item {
+                item(key = "insights_bar_chart") {
                     WeeklySpendingBarChart(
                         dailySpending = snapshot.dailySpending,
-                        currencyCode = currency
+                        currencyCode = currency,
+                        dailyTargetMinor = metrics.recommendedDailyBudgetMinor
                     )
                 }
 
-                // Bento Row 5: Category Breakdown
+                // Bento Row 5: Category Breakdown + Animated Donut Chart
                 if (snapshot.categoryBreakdowns.isNotEmpty()) {
-                    item {
+                    item(key = "insights_category_breakdown") {
+                        val reducedMotion = rememberReducedMotion()
+                        var selectedCatId by remember(snapshot.categoryBreakdowns) {
+                            mutableStateOf<Long?>(null)
+                        }
+                        var donutEntered by remember(snapshot.categoryBreakdowns) {
+                            mutableStateOf(reducedMotion)
+                        }
+                        LaunchedEffect(snapshot.categoryBreakdowns, reducedMotion) {
+                            donutEntered = true
+                        }
+                        val donutSweepProgress by animateFloatAsState(
+                            targetValue = if (donutEntered) 1f else 0f,
+                            animationSpec = if (reducedMotion) tween(0) else tween(
+                                durationMillis = WeekWiseMotion.RING_MS,
+                                easing = FastOutSlowInEasing
+                            ),
+                            label = "categoryDonutSweep"
+                        )
+                        val fallbackPrimary = MaterialTheme.colorScheme.primary
+                        val trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        val selectedBreakdown = remember(selectedCatId, snapshot.categoryBreakdowns) {
+                            snapshot.categoryBreakdowns.firstOrNull { it.category.id == selectedCatId }
+                        }
+
                         BentoCard(
                             contentPadding = PaddingValues(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    BentoEyebrow(text = "Distribution")
-                                    Text(
-                                        text = "Spending by Category",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        BentoEyebrow(text = "Distribution")
+                                        Text(
+                                            text = "Spending by Category",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.size(64.dp)
+                                    ) {
+                                        Canvas(modifier = Modifier.fillMaxSize()) {
+                                            val strokePx = 9.dp.toPx()
+                                            val inset = strokePx / 2f
+                                            val arcSize = Size(size.width - strokePx, size.height - strokePx)
+                                            val topLeft = Offset(inset, inset)
+                                            drawArc(
+                                                color = trackColor,
+                                                startAngle = 0f,
+                                                sweepAngle = 360f,
+                                                useCenter = false,
+                                                topLeft = topLeft,
+                                                size = arcSize,
+                                                style = Stroke(width = strokePx, cap = StrokeCap.Butt)
+                                            )
+                                            var startAngle = -90f
+                                            val totalSweep = 360f * donutSweepProgress
+                                            snapshot.categoryBreakdowns.forEach { cat ->
+                                                val slice = (cat.percentage / 100.0).toFloat() * totalSweep
+                                                if (slice > 0.5f) {
+                                                    val c = CategoryIconMapper.colorFor(cat.category.colorHex, fallbackPrimary)
+                                                    val isHighlighted = selectedCatId == null || selectedCatId == cat.category.id
+                                                    drawArc(
+                                                        color = if (isHighlighted) c else c.copy(alpha = 0.25f),
+                                                        startAngle = startAngle,
+                                                        sweepAngle = (slice - 1.5f).coerceAtLeast(0.5f),
+                                                        useCenter = false,
+                                                        topLeft = topLeft,
+                                                        size = arcSize,
+                                                        style = Stroke(
+                                                            width = if (selectedCatId == cat.category.id) strokePx * 1.18f else strokePx,
+                                                            cap = StrokeCap.Butt
+                                                        )
+                                                    )
+                                                }
+                                                startAngle += slice
+                                            }
+                                        }
+                                        Text(
+                                            text = selectedBreakdown?.let { "${it.percentage.roundToInt()}%" }
+                                                ?: "${snapshot.categoryBreakdowns.size}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
                                 }
+
                                 snapshot.categoryBreakdowns.forEach { cat ->
                                     val color = CategoryIconMapper.colorFor(
                                         cat.category.colorHex,
                                         MaterialTheme.colorScheme.primary
                                     )
-                                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    val isSelected = selectedCatId == cat.category.id
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                selectedCatId = if (isSelected) null else cat.category.id
+                                            }
+                                            .padding(vertical = 2.dp)
+                                    ) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             verticalAlignment = Alignment.CenterVertically
@@ -309,7 +450,7 @@ fun InsightsDashboardScreen(
                                                 Text(
                                                     text = cat.category.name,
                                                     style = MaterialTheme.typography.titleSmall,
-                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )

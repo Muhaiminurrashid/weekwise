@@ -1,5 +1,10 @@
 package com.weekwise.app.presentation.transactions
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -181,7 +186,11 @@ fun AddIncomeScreen(
                         )
                     }
 
-                    if (form.allocation == IncomeAllocation.SPLIT) {
+                    AnimatedVisibility(
+                        visible = form.allocation == IncomeAllocation.SPLIT,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
                         AmountInputField(
                             value = form.splitSavingsText,
                             onValueChange = viewModel::updateSplitSavingsText,
@@ -190,11 +199,14 @@ fun AddIncomeScreen(
                         )
                     }
 
-                    if ((form.allocation == IncomeAllocation.SAVINGS || form.allocation == IncomeAllocation.SPLIT) &&
-                        savingsAccounts.isNotEmpty()
+                    AnimatedVisibility(
+                        visible = (form.allocation == IncomeAllocation.SAVINGS || form.allocation == IncomeAllocation.SPLIT) &&
+                            savingsAccounts.isNotEmpty(),
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
                     ) {
-                        HorizontalDivider(thickness = 0.5.dp, color = hairlineDividerColor())
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            HorizontalDivider(thickness = 0.5.dp, color = hairlineDividerColor())
                             Text(
                                 text = "Target Savings Goal",
                                 style = MaterialTheme.typography.labelLarge,
