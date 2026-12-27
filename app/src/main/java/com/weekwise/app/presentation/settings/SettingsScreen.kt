@@ -283,8 +283,8 @@ fun SettingsScreen(
                         )
                         HorizontalDivider(color = extra.cardBorder)
                         SettingsActionRow(
-                            title = "Theme",
-                            subtitle = prefs.themeMode.name.lowercase().replaceFirstChar { it.uppercase() },
+                            title = "Appearance & Theme",
+                            subtitle = "${prefs.themePalette.displayName} · ${prefs.themeMode.displayName}",
                             icon = Icons.Rounded.Palette,
                             onClick = onOpenThemeSelection
                         )

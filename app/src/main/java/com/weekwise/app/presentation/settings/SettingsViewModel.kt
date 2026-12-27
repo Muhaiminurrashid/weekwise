@@ -11,7 +11,10 @@ import com.weekwise.app.data.preferences.UserPreferences
 import com.weekwise.app.data.preferences.UserPreferencesDataStore
 import com.weekwise.app.data.repository.BackupRepository
 import com.weekwise.app.data.repository.CategoryRepository
-import com.weekwise.app.presentation.theme.ThemeMode
+import com.weekwise.app.domain.model.AppThemePalette
+import com.weekwise.app.domain.model.CornerStyle
+import com.weekwise.app.domain.model.FontStyle
+import com.weekwise.app.domain.model.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -75,6 +78,37 @@ class SettingsViewModel @Inject constructor(
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
             preferencesDataStore.setThemeMode(mode)
+        }
+    }
+
+    fun setThemePalette(palette: AppThemePalette) {
+        viewModelScope.launch {
+            preferencesDataStore.setThemePalette(palette)
+        }
+    }
+
+    fun setUseAmoledBlack(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesDataStore.setUseAmoledBlack(enabled)
+        }
+    }
+
+    fun setCornerStyle(style: CornerStyle) {
+        viewModelScope.launch {
+            preferencesDataStore.setCornerStyle(style)
+        }
+    }
+
+    fun setFontStyle(style: FontStyle) {
+        viewModelScope.launch {
+            preferencesDataStore.setFontStyle(style)
+        }
+    }
+
+    fun resetAppearanceDefaults() {
+        viewModelScope.launch {
+            preferencesDataStore.resetAppearanceDefaults()
+            _statusMessage.value = "Appearance reset to default"
         }
     }
 

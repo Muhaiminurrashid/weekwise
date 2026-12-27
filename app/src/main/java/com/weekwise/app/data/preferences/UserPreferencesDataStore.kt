@@ -9,7 +9,10 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.weekwise.app.presentation.theme.ThemeMode
+import com.weekwise.app.domain.model.AppThemePalette
+import com.weekwise.app.domain.model.CornerStyle
+import com.weekwise.app.domain.model.FontStyle
+import com.weekwise.app.domain.model.ThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -23,6 +26,10 @@ data class UserPreferences(
     val userName: String = "",
     val currencyCode: String = "BDT",
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themePalette: AppThemePalette = AppThemePalette.OCEAN_BLUE,
+    val useAmoledBlack: Boolean = false,
+    val cornerStyle: CornerStyle = CornerStyle.BALANCED,
+    val fontStyle: FontStyle = FontStyle.SANS,
     val cycleStartDay: DayOfWeek = DayOfWeek.SATURDAY,
     val defaultCycleDurationDays: Int = 7,
     val defaultWeeklyIncomeMinor: Long = 150_000L,
@@ -42,6 +49,10 @@ class UserPreferencesDataStore @Inject constructor(
         val USER_NAME = stringPreferencesKey("user_name")
         val CURRENCY_CODE = stringPreferencesKey("currency_code")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val THEME_PALETTE = stringPreferencesKey("theme_palette")
+        val USE_AMOLED_BLACK = booleanPreferencesKey("use_amoled_black")
+        val CORNER_STYLE = stringPreferencesKey("corner_style")
+        val FONT_STYLE = stringPreferencesKey("font_style")
         val CYCLE_START_DAY = stringPreferencesKey("cycle_start_day")
         val CYCLE_DURATION_DAYS = intPreferencesKey("cycle_duration_days")
         val DEFAULT_WEEKLY_INCOME = longPreferencesKey("default_weekly_income_minor")
@@ -60,6 +71,16 @@ class UserPreferencesDataStore @Inject constructor(
             themeMode = prefs[Keys.THEME_MODE]?.let {
                 runCatching { ThemeMode.valueOf(it) }.getOrDefault(ThemeMode.SYSTEM)
             } ?: ThemeMode.SYSTEM,
+            themePalette = prefs[Keys.THEME_PALETTE]?.let {
+                runCatching { AppThemePalette.valueOf(it) }.getOrDefault(AppThemePalette.OCEAN_BLUE)
+            } ?: AppThemePalette.OCEAN_BLUE,
+            useAmoledBlack = prefs[Keys.USE_AMOLED_BLACK] ?: false,
+            cornerStyle = prefs[Keys.CORNER_STYLE]?.let {
+                runCatching { CornerStyle.valueOf(it) }.getOrDefault(CornerStyle.BALANCED)
+            } ?: CornerStyle.BALANCED,
+            fontStyle = prefs[Keys.FONT_STYLE]?.let {
+                runCatching { FontStyle.valueOf(it) }.getOrDefault(FontStyle.SANS)
+            } ?: FontStyle.SANS,
             cycleStartDay = prefs[Keys.CYCLE_START_DAY]?.let {
                 runCatching { DayOfWeek.valueOf(it) }.getOrDefault(DayOfWeek.SATURDAY)
             } ?: DayOfWeek.SATURDAY,
@@ -104,6 +125,40 @@ class UserPreferencesDataStore @Inject constructor(
     suspend fun setThemeMode(themeMode: ThemeMode) {
         context.dataStore.edit { prefs ->
             prefs[Keys.THEME_MODE] = themeMode.name
+        }
+    }
+
+    suspend fun setThemePalette(palette: AppThemePalette) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.THEME_PALETTE] = palette.name
+        }
+    }
+
+    suspend fun setUseAmoledBlack(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.USE_AMOLED_BLACK] = enabled
+        }
+    }
+
+    suspend fun setCornerStyle(cornerStyle: CornerStyle) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.CORNER_STYLE] = cornerStyle.name
+        }
+    }
+
+    suspend fun setFontStyle(fontStyle: FontStyle) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.FONT_STYLE] = fontStyle.name
+        }
+    }
+
+    suspend fun resetAppearanceDefaults() {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.THEME_MODE] = ThemeMode.SYSTEM.name
+            prefs[Keys.THEME_PALETTE] = AppThemePalette.OCEAN_BLUE.name
+            prefs[Keys.USE_AMOLED_BLACK] = false
+            prefs[Keys.CORNER_STYLE] = CornerStyle.BALANCED.name
+            prefs[Keys.FONT_STYLE] = FontStyle.SANS.name
         }
     }
 
