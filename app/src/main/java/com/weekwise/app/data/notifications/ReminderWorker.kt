@@ -26,6 +26,7 @@ class ReminderWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
+        return try {
         val prefs = preferencesDataStore.preferences.first()
         if (!prefs.notificationsEnabled) return Result.success()
 
@@ -33,37 +34,76 @@ class ReminderWorker @AssistedInject constructor(
         if (activeCycle == null) {
             if (prefs.dailyReminderEnabled) {
                 notificationHelper.showNotification(
-                    NotificationHelper.DAILY_REMINDER_ID,
-                    "Start a New Week",
-                    "Set up your next weekly budget cycle in WeekWise."
+                    id = NotificationHelper.DAILY_REMINDER_ID,
+                    title = "Start a New Week",
+                    message = "Set up your next weekly budget cycle in WeekWise."
                 )
             }
             return Result.success()
         }
 
+        val today = DateUtils.todayEpochDay()
         val txs = transactionRepository.getByCycle(activeCycle.id)
         val metrics = FinancialCalculator.calculateCycleMetrics(
             cycle = activeCycle,
             transactions = txs,
-            todayEpochDay = DateUtils.todayEpochDay(),
+            todayEpochDay = today,
             currencyCode = prefs.currencyCode
         )
 
-        if (prefs.spendingWarningEnabled && metrics.budgetHealth == BudgetHealth.OVERSPENDING) {
+        if (metrics.isCycleEnded) {
+            if (prefs.weeklyReportEnabled || prefs.dailyReminderEnabled) {
+                val spentStr = CurrencyFormatter.format(metrics.totalExpensesMinor, prefs.currencyCode)
+                val remainingStr = CurrencyFormatter.format(
+                    metrics.remainingSpendingBudgetMinor.coerceAtLeast(0L),
+                    prefs.currencyCode
+                )
+                notificationHelper.showNotification(
+                    id = NotificationHelper.WEEKLY_REPORT_ID,
+                    title = "Budget Cycle Complete",
+                    message = "You spent $spentStr with $remainingStr remaining. Tap to review and start your next cycle."
+                )
+            }
+            return Result.success()
+        }
+
+        if (prefs.spendingWarningEnabled &&
+            (metrics.budgetHealth == BudgetHealth.OVERSPENDING || metrics.budgetHealth == BudgetHealth.WARNING)
+        ) {
+            val alertTitle = if (metrics.budgetHealth == BudgetHealth.OVERSPENDING) {
+                "Weekly Spending Alert"
+            } else {
+                "Budget Pace Warning"
+            }
             notificationHelper.showNotification(
-                NotificationHelper.SPENDING_ALERT_ID,
-                "Weekly Spending Alert",
-                metrics.healthAdvice
-            )
-        } else if (prefs.dailyReminderEnabled) {
-            val dailyStr = CurrencyFormatter.format(metrics.recommendedDailyBudgetMinor, prefs.currencyCode)
-            notificationHelper.showNotification(
-                NotificationHelper.DAILY_REMINDER_ID,
-                "Daily Budget Check-In",
-                "You can spend $dailyStr today. Log any expenses to keep your pace accurate."
+                id = NotificationHelper.SPENDING_ALERT_ID,
+                title = alertTitle,
+                message = metrics.healthAdvice,
+                isAlert = true
             )
         }
 
-        return Result.success()
+        if (prefs.dailyReminderEnabled) {
+            val dailyStr = CurrencyFormatter.format(metrics.recommendedDailyBudgetMinor, prefs.currencyCode)
+            notificationHelper.showNotification(
+                id = NotificationHelper.DAILY_REMINDER_ID,
+                title = "Daily Budget Check-In",
+                message = "You can spend $dailyStr today. Log any expenses to keep your pace accurate."
+            )
+        }
+
+        if (prefs.weeklyReportEnabled && today == activeCycle.endDateEpochDay) {
+            val spentStr = CurrencyFormatter.format(metrics.totalExpensesMinor, prefs.currencyCode)
+            notificationHelper.showNotification(
+                id = NotificationHelper.WEEKLY_REPORT_ID,
+                title = "Weekly Report Ready",
+                message = "Last day of your cycle! Total spent so far: $spentStr."
+            )
+        }
+
+        Result.success()
+        } catch (_: Exception) {
+            if (runAttemptCount < 3) Result.retry() else Result.failure()
+        }
     }
 }
