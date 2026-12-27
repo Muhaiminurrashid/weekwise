@@ -489,6 +489,7 @@ private fun ThemePaletteCard(
         ),
         shape = MaterialTheme.shapes.medium,
         modifier = modifier
+            .clip(MaterialTheme.shapes.medium)
             .semantics { this.selected = selected }
             .selectable(
                 selected = selected,
@@ -577,6 +578,7 @@ private fun ModeChoiceCard(
         ),
         shape = MaterialTheme.shapes.medium,
         modifier = modifier
+            .clip(MaterialTheme.shapes.medium)
             .semantics { this.selected = selected }
             .selectable(
                 selected = selected,
@@ -613,6 +615,7 @@ private fun CornerStyleCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val cardShape = RoundedCornerShape(style.mediumDp.dp)
     Card(
         colors = CardDefaults.cardColors(
             containerColor = if (selected) {
@@ -625,8 +628,9 @@ private fun CornerStyleCard(
             width = if (selected) 2.dp else 1.dp,
             color = if (selected) MaterialTheme.colorScheme.primary else borderColor
         ),
-        shape = RoundedCornerShape(style.mediumDp.dp),
+        shape = cardShape,
         modifier = modifier
+            .clip(cardShape)
             .semantics { this.selected = selected }
             .selectable(
                 selected = selected,
@@ -683,6 +687,7 @@ private fun FontStyleCard(
         ),
         shape = MaterialTheme.shapes.medium,
         modifier = modifier
+            .clip(MaterialTheme.shapes.medium)
             .semantics { this.selected = selected }
             .selectable(
                 selected = selected,
