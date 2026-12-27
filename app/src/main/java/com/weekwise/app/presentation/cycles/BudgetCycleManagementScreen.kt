@@ -1,7 +1,6 @@
 package com.weekwise.app.presentation.cycles
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -170,15 +169,14 @@ fun BudgetCycleManagementScreen(
                 items(state.cycles, key = { it.cycle.id }) { item ->
                     val isActive = item.cycle.status == CycleStatus.ACTIVE
                     Card(
+                        onClick = { onCycleClick(item.cycle.id) },
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(
                             1.dp,
                             if (isActive) MaterialTheme.colorScheme.primary else extra.cardBorder
                         ),
                         shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onCycleClick(item.cycle.id) }
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
