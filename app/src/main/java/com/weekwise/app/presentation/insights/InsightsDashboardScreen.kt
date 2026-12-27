@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -55,8 +56,12 @@ fun InsightsDashboardScreen(
     val metrics = snapshot.metrics
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 title = { Text("Smart Insights", fontWeight = FontWeight.Bold) },
                 actions = {
                     if (metrics != null) {
@@ -83,7 +88,7 @@ fun InsightsDashboardScreen(
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier
                     .fillMaxSize()
@@ -92,7 +97,7 @@ fun InsightsDashboardScreen(
                 item {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, extra.cardBorder),
+                        border = BorderStroke(0.5.dp, extra.cardBorder),
                         shape = MaterialTheme.shapes.medium
                     ) {
                         Column(
@@ -160,7 +165,7 @@ fun InsightsDashboardScreen(
                         val sign = if (delta >= 0) "+" else ""
                         Card(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, extra.cardBorder),
+                            border = BorderStroke(0.5.dp, extra.cardBorder),
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Row(
@@ -196,7 +201,7 @@ fun InsightsDashboardScreen(
                     item {
                         Card(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, extra.cardBorder),
+                            border = BorderStroke(0.5.dp, extra.cardBorder),
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Column(
@@ -253,7 +258,7 @@ private fun MetricTile(
     val extra = LocalExtraColors.current
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, extra.cardBorder),
+        border = BorderStroke(0.5.dp, extra.cardBorder),
         shape = MaterialTheme.shapes.medium,
         modifier = modifier
     ) {

@@ -44,8 +44,6 @@ class SavingsRepository @Inject constructor(
 
     suspend fun updateGoal(account: SavingsAccountEntity) = savingsDao.updateAccount(account)
 
-    suspend fun deleteGoal(account: SavingsAccountEntity) = savingsDao.deleteAccount(account)
-
     suspend fun recordSavingsTransaction(
         accountId: Long,
         amountMinor: Long,

@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.data.entity.CategoryEntity
-import com.weekwise.app.data.entity.IncomeSourceEntity
 import com.weekwise.app.data.entity.TransactionType
 import com.weekwise.app.data.notifications.ReminderScheduler
 import com.weekwise.app.data.preferences.UserPreferences
@@ -34,9 +33,6 @@ class SettingsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserPreferences())
 
     val categories: StateFlow<List<CategoryEntity>> = categoryRepository.observeAllCategories()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val incomeSources: StateFlow<List<IncomeSourceEntity>> = categoryRepository.observeIncomeSources()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _statusMessage = MutableStateFlow<String?>(null)
@@ -99,19 +95,6 @@ class SettingsViewModel @Inject constructor(
             if (!deleted) {
                 _statusMessage.value = "Cannot delete category that is in use or built-in."
             }
-        }
-    }
-
-    fun addIncomeSource(name: String) {
-        if (name.isBlank()) return
-        viewModelScope.launch {
-            categoryRepository.addIncomeSource(name)
-        }
-    }
-
-    fun deleteIncomeSource(source: IncomeSourceEntity) {
-        viewModelScope.launch {
-            categoryRepository.deleteIncomeSource(source)
         }
     }
 

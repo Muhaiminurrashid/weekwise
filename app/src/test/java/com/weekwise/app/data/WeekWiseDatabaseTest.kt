@@ -194,4 +194,199 @@ class WeekWiseDatabaseTest {
         assertThat(okResult.isSuccess).isTrue()
         assertThat(savingsRepository.observeTotalSavingsBalance().first()).isEqualTo(30_000L)
     }
+
+    @Test
+    fun `updating cycle savings allocation updates spending budget and derived savings balance`() = runTest {
+        seedDefaults()
+        val cycleId = budgetRepository.createInitialCycle(
+            startDateEpochDay = 100L,
+            durationDays = 7,
+            totalIncomeMinor = 100_000L,
+            savingsAllocationMinor = 20_000L
+        )
+        assertThat(savingsRepository.observeTotalSavingsBalance().first()).isEqualTo(20_000L)
+
+        // Increase savings to 35_000
+        val incResult = budgetRepository.updateCycleSavingsAllocation(cycleId, 35_000L)
+        assertThat(incResult.isSuccess).isTrue()
+        val afterInc = budgetRepository.getCycleById(cycleId)!!
+        assertThat(afterInc.savingsAllocationMinor).isEqualTo(35_000L)
+        assertThat(afterInc.initialSpendingBudgetMinor).isEqualTo(65_000L)
+        assertThat(savingsRepository.observeTotalSavingsBalance().first()).isEqualTo(35_000L)
+
+        // Decrease savings to 10_000
+        val decResult = budgetRepository.updateCycleSavingsAllocation(cycleId, 10_000L)
+        assertThat(decResult.isSuccess).isTrue()
+        val afterDec = budgetRepository.getCycleById(cycleId)!!
+        assertThat(afterDec.savingsAllocationMinor).isEqualTo(10_000L)
+        assertThat(afterDec.initialSpendingBudgetMinor).isEqualTo(90_000L)
+        assertThat(savingsRepository.observeTotalSavingsBalance().first()).isEqualTo(10_000L)
+    }
+
+    @Test
+    fun `reducing cycle savings after prior withdrawal never makes account balance negative`() = runTest {
+        seedDefaults()
+        val cycleId = budgetRepository.createInitialCycle(
+            startDateEpochDay = 100L,
+            durationDays = 7,
+            totalIncomeMinor = 100_000L,
+            savingsAllocationMinor = 20_000L
+        )
+        val primaryId = savingsRepository.getPrimaryAccountId()!!
+        // User withdraws 15_000, leaving 5_000 in account
+        savingsRepository.recordSavingsTransaction(
+            accountId = primaryId,
+            amountMinor = 15_000L,
+            type = SavingsTransactionType.WITHDRAWAL,
+            dateEpochDay = 101L,
+            description = "Emergency"
+        )
+        assertThat(savingsRepository.observeTotalSavingsBalance().first()).isEqualTo(5_000L)
+
+        // Reduce planned savings from 20_000 to 0 (reduction = 20_000, but available = 5_000)
+        val result = budgetRepository.updateCycleSavingsAllocation(cycleId, 0L)
+        assertThat(result.isSuccess).isTrue()
+        assertThat(savingsRepository.observeTotalSavingsBalance().first()).isEqualTo(0L)
+    }
+
+    @Test
+    fun `reducing savings created only via RecordIncomeUseCase reduces derived balance accurately`() = runTest {
+        seedDefaults()
+        val cycleId = budgetRepository.createInitialCycle(
+            startDateEpochDay = 100L,
+            durationDays = 7,
+            totalIncomeMinor = 50_000L,
+            savingsAllocationMinor = 0L
+        )
+        val incomeCatId = db.categoryDao().getAll().first().id
+        recordIncomeUseCase(
+            cycleId = cycleId,
+            amountMinor = 10_000L,
+            categoryId = incomeCatId,
+            sourceName = "Bonus",
+            description = "",
+            dateEpochDay = 101L,
+            allocation = IncomeAllocation.SAVINGS
+        )
+        assertThat(savingsRepository.observeTotalSavingsBalance().first()).isEqualTo(10_000L)
+
+        val result = budgetRepository.updateCycleSavingsAllocation(cycleId, 5_000L)
+        assertThat(result.isSuccess).isTrue()
+        assertThat(savingsRepository.observeTotalSavingsBalance().first()).isEqualTo(5_000L)
+    }
+
+    @Test
+    fun `additional spending income survives savings edit without double counting or loss`() = runTest {
+        seedDefaults()
+        val cycleId = budgetRepository.createInitialCycle(
+            startDateEpochDay = 100L,
+            durationDays = 7,
+            totalIncomeMinor = 100_000L,
+            savingsAllocationMinor = 20_000L
+        )
+        val incomeCatId = db.categoryDao().getAll().first().id
+        recordIncomeUseCase(
+            cycleId = cycleId,
+            amountMinor = 10_000L,
+            categoryId = incomeCatId,
+            sourceName = "Side gig",
+            description = "",
+            dateEpochDay = 101L,
+            allocation = IncomeAllocation.SPENDING
+        )
+
+        val result = budgetRepository.updateCycleSavingsAllocation(cycleId, 30_000L)
+        assertThat(result.isSuccess).isTrue()
+        val updated = budgetRepository.getCycleById(cycleId)!!
+        val totalAvailableSpending =
+            updated.initialSpendingBudgetMinor + updated.carryForwardMinor + updated.extraBudgetAllocationMinor
+        // Total income 110_000 - savings 30_000 = 80_000
+        assertThat(totalAvailableSpending).isEqualTo(80_000L)
+    }
+
+    @Test
+    fun `savings edit on cycle funded into non-primary account adjusts that account`() = runTest {
+        seedDefaults()
+        val primaryId = savingsRepository.getPrimaryAccountId()!!
+        val secondaryId = savingsRepository.createGoal("Laptop", 100_000L)
+        val cycleId = budgetRepository.createInitialCycle(
+            startDateEpochDay = 100L,
+            durationDays = 7,
+            totalIncomeMinor = 50_000L,
+            savingsAllocationMinor = 0L
+        )
+        val incomeCatId = db.categoryDao().getAll().first().id
+        recordIncomeUseCase(
+            cycleId = cycleId,
+            amountMinor = 20_000L,
+            categoryId = incomeCatId,
+            sourceName = "Freelance",
+            description = "",
+            dateEpochDay = 101L,
+            allocation = IncomeAllocation.SAVINGS,
+            targetSavingsAccountId = secondaryId
+        )
+
+        val result = budgetRepository.updateCycleSavingsAllocation(cycleId, 12_000L)
+        assertThat(result.isSuccess).isTrue()
+        assertThat(db.savingsDao().getAccountBalance(primaryId)).isEqualTo(0L)
+        assertThat(db.savingsDao().getAccountBalance(secondaryId)).isEqualTo(12_000L)
+    }
+
+    @Test
+    fun `editing completed cycle returns failure and leaves cycle and savings unchanged`() = runTest {
+        seedDefaults()
+        val cycleId = budgetRepository.createInitialCycle(
+            startDateEpochDay = 100L,
+            durationDays = 7,
+            totalIncomeMinor = 100_000L,
+            savingsAllocationMinor = 20_000L
+        )
+        db.budgetCycleDao().updateStatus(cycleId, CycleStatus.COMPLETED)
+
+        val result = budgetRepository.updateCycleSavingsAllocation(cycleId, 40_000L)
+        assertThat(result.isFailure).isTrue()
+        val cycle = budgetRepository.getCycleById(cycleId)!!
+        assertThat(cycle.savingsAllocationMinor).isEqualTo(20_000L)
+        assertThat(savingsRepository.observeTotalSavingsBalance().first()).isEqualTo(20_000L)
+    }
+
+    @Test
+    fun `negative or above-income savings edit fails without mutating cycle or savings`() = runTest {
+        seedDefaults()
+        val cycleId = budgetRepository.createInitialCycle(
+            startDateEpochDay = 100L,
+            durationDays = 7,
+            totalIncomeMinor = 100_000L,
+            savingsAllocationMinor = 20_000L
+        )
+
+        val negResult = budgetRepository.updateCycleSavingsAllocation(cycleId, -1_000L)
+        assertThat(negResult.isFailure).isTrue()
+
+        val overResult = budgetRepository.updateCycleSavingsAllocation(cycleId, 150_000L)
+        assertThat(overResult.isFailure).isTrue()
+
+        val cycle = budgetRepository.getCycleById(cycleId)!!
+        assertThat(cycle.savingsAllocationMinor).isEqualTo(20_000L)
+        assertThat(cycle.initialSpendingBudgetMinor).isEqualTo(80_000L)
+        assertThat(savingsRepository.observeTotalSavingsBalance().first()).isEqualTo(20_000L)
+    }
+
+    @Test
+    fun `missing savings account returns failure with no cycle mutation`() = runTest {
+        // Do not seed savings accounts
+        val cycleId = budgetRepository.createInitialCycle(
+            startDateEpochDay = 100L,
+            durationDays = 7,
+            totalIncomeMinor = 100_000L,
+            savingsAllocationMinor = 0L
+        )
+
+        val result = budgetRepository.updateCycleSavingsAllocation(cycleId, 20_000L)
+        assertThat(result.isFailure).isTrue()
+        val cycle = budgetRepository.getCycleById(cycleId)!!
+        assertThat(cycle.savingsAllocationMinor).isEqualTo(0L)
+        assertThat(cycle.initialSpendingBudgetMinor).isEqualTo(100_000L)
+    }
 }

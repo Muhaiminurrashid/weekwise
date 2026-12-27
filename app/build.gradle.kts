@@ -86,11 +86,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.work.runtime.ktx)
 
-    // Charts (Vico)
-    implementation(libs.vico.compose)
-    implementation(libs.vico.compose.m3)
-    implementation(libs.vico.core)
-
     // Unit Testing
     testImplementation(libs.junit)
     testImplementation(libs.google.truth)

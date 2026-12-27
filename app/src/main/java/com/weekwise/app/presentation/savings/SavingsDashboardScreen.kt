@@ -36,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,8 +86,12 @@ fun SavingsDashboardScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 title = { Text("Savings", fontWeight = FontWeight.Bold) }
             )
         },
@@ -101,7 +106,7 @@ fun SavingsDashboardScreen(
         }
     ) { padding ->
         LazyColumn(
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxSize()
@@ -110,7 +115,7 @@ fun SavingsDashboardScreen(
             item {
                 Card(
                     shape = MaterialTheme.shapes.large,
-                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Box(
                         modifier = Modifier
@@ -118,12 +123,12 @@ fun SavingsDashboardScreen(
                             .background(
                                 Brush.linearGradient(
                                     colors = listOf(
-                                        MaterialTheme.colorScheme.secondary,
-                                        MaterialTheme.colorScheme.primary
+                                        extra.heroStart,
+                                        extra.heroEnd
                                     )
                                 )
                             )
-                            .padding(20.dp)
+                            .padding(22.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Text(
@@ -187,7 +192,13 @@ fun SavingsDashboardScreen(
                 ) {
                     Text("Savings Goals", style = MaterialTheme.typography.titleMedium)
                     TextButton(onClick = { showNewGoalDialog = true }) {
-                        Text("+ New Goal")
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("New Goal")
                     }
                 }
             }
@@ -237,7 +248,7 @@ private fun SavingsGoalCard(
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, extra.cardBorder),
+        border = BorderStroke(0.5.dp, extra.cardBorder),
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier
             .fillMaxWidth()
@@ -280,7 +291,13 @@ private fun SavingsGoalCard(
                     }
                 }
                 TextButton(onClick = onDeposit) {
-                    Text("+ Add")
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Add")
                 }
             }
 
@@ -312,8 +329,8 @@ fun SavingsTransactionRow(
     val isWithdrawal = tx.type == SavingsTransactionType.WITHDRAWAL
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.small,
-        border = BorderStroke(1.dp, extra.cardBorder),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(0.5.dp, extra.cardBorder),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(

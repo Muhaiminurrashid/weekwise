@@ -1,15 +1,25 @@
 package com.weekwise.app.presentation.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +27,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -40,6 +52,7 @@ import com.weekwise.app.presentation.settings.CategoryManagementScreen
 import com.weekwise.app.presentation.settings.SettingsScreen
 import com.weekwise.app.presentation.settings.ThemeSelectionScreen
 import com.weekwise.app.presentation.splash.SplashScreen
+import com.weekwise.app.presentation.theme.LocalExtraColors
 import com.weekwise.app.presentation.transactions.AddExpenseScreen
 import com.weekwise.app.presentation.transactions.AddIncomeScreen
 import com.weekwise.app.presentation.transactions.TransactionDetailsScreen
@@ -48,14 +61,15 @@ import com.weekwise.app.presentation.transactions.TransactionHistoryScreen
 private data class BottomNavItem(
     val screen: Screen,
     val label: String,
-    val icon: ImageVector
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
 )
 
 private val bottomNavItems = listOf(
-    BottomNavItem(Screen.Home, "Home", Icons.Rounded.Home),
-    BottomNavItem(Screen.Transactions, "Transactions", Icons.Rounded.ReceiptLong),
-    BottomNavItem(Screen.Savings, "Savings", Icons.Rounded.Savings),
-    BottomNavItem(Screen.Insights, "Insights", Icons.Rounded.Insights)
+    BottomNavItem(Screen.Home, "Home", Icons.Rounded.Home, Icons.Outlined.Home),
+    BottomNavItem(Screen.Transactions, "Transactions", Icons.Rounded.ReceiptLong, Icons.Outlined.ReceiptLong),
+    BottomNavItem(Screen.Savings, "Savings", Icons.Rounded.Savings, Icons.Outlined.Savings),
+    BottomNavItem(Screen.Insights, "Insights", Icons.Rounded.Insights, Icons.Outlined.Insights)
 )
 
 @Composable
@@ -63,6 +77,7 @@ fun WeekWiseNavHost() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+    val extra = LocalExtraColors.current
 
     val showBottomBar = currentRoute in setOf(
         Screen.Home.route,
@@ -72,30 +87,60 @@ fun WeekWiseNavHost() {
     )
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar {
-                    bottomNavItems.forEach { item ->
-                        NavigationBarItem(
-                            selected = currentRoute == item.screen.route,
-                            onClick = {
-                                navController.navigate(item.screen.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
+                Column {
+                    HorizontalDivider(thickness = 0.5.dp, color = extra.cardBorder)
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp
+                    ) {
+                        bottomNavItems.forEach { item ->
+                            val selected = currentRoute == item.screen.route
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    navController.navigate(item.screen.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
                                     }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = { Icon(item.icon, contentDescription = item.label) },
-                            label = { Text(item.label) }
-                        )
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                        contentDescription = item.label
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = item.label,
+                                        maxLines = 1,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
+                        }
                     }
                 }
             }
         }
     ) { innerPadding ->
-        Box(modifier = Modifier.padding(innerPadding)) {
+        Box(
+            modifier = Modifier
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+        ) {
             NavHost(
                 navController = navController,
                 startDestination = Screen.Splash.route
@@ -145,16 +190,6 @@ fun WeekWiseNavHost() {
                     HomeDashboardScreen(
                         onAddExpense = { navController.navigate(Screen.AddExpense.createRoute()) },
                         onAddIncome = { navController.navigate(Screen.AddIncome.route) },
-                        onAddSavings = {
-                            navController.navigate(Screen.Savings.route) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        onViewReport = { cycleId ->
-                            navController.navigate(Screen.WeeklyReport.createRoute(cycleId))
-                        },
                         onViewAllTransactions = {
                             navController.navigate(Screen.Transactions.route) {
                                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }

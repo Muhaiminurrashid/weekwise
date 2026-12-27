@@ -44,20 +44,4 @@ class CategoryRepository @Inject constructor(
         categoryDao.delete(category)
         return true
     }
-
-    suspend fun addIncomeSource(name: String, iconKey: String = "payments"): Long {
-        return incomeSourceDao.insert(
-            IncomeSourceEntity(
-                name = name.trim(),
-                iconKey = iconKey,
-                isDefault = false
-            )
-        )
-    }
-
-    suspend fun deleteIncomeSource(source: IncomeSourceEntity) {
-        if (!source.isDefault) {
-            incomeSourceDao.delete(source)
-        }
-    }
 }

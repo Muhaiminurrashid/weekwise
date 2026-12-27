@@ -1,7 +1,6 @@
 package com.weekwise.app.data.dao
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -59,9 +58,6 @@ interface SavingsDao {
     @Update
     suspend fun updateAccount(account: SavingsAccountEntity)
 
-    @Delete
-    suspend fun deleteAccount(account: SavingsAccountEntity)
-
     @Query("SELECT * FROM savings_transactions ORDER BY dateEpochDay DESC, createdAtEpochMs DESC")
     fun observeAllTransactions(): Flow<List<SavingsTransactionEntity>>
 
@@ -98,11 +94,18 @@ interface SavingsDao {
     )
     fun observeTotalSavingsBalance(): Flow<Long>
 
+    @Query(
+        """
+        SELECT * FROM savings_transactions
+        WHERE budgetCycleId = :cycleId
+          AND type IN ('ALLOCATION', 'DEPOSIT', 'ROLLOVER')
+        ORDER BY createdAtEpochMs ASC
+        """
+    )
+    suspend fun getPositiveTransactionsForCycle(cycleId: Long): List<SavingsTransactionEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransaction(tx: SavingsTransactionEntity): Long
-
-    @Query("DELETE FROM savings_transactions WHERE id = :id")
-    suspend fun deleteTransactionById(id: Long)
 
     @Query("DELETE FROM savings_transactions")
     suspend fun deleteAllTransactions()
