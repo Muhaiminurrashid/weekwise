@@ -1,23 +1,32 @@
 package com.weekwise.app.presentation.navigation
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
@@ -39,8 +48,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +66,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.weekwise.app.presentation.components.WeekWiseMotion
+import com.weekwise.app.presentation.components.rememberReducedMotion
 import com.weekwise.app.presentation.cycles.BudgetCycleManagementScreen
 import com.weekwise.app.presentation.cycles.NewBudgetCycleSetupScreen
 import com.weekwise.app.presentation.dashboard.HomeDashboardScreen
@@ -89,29 +104,46 @@ private val bottomNavItems = listOf(
     BottomNavItem(Screen.Insights, "Insights", Icons.Rounded.Insights, Icons.Outlined.Insights)
 )
 
+private val topLevelRoutes = setOf(
+    Screen.Home.route,
+    Screen.Transactions.route,
+    Screen.Savings.route,
+    Screen.Insights.route
+)
+
+private val modalRoutes = setOf(
+    Screen.AddExpense.route,
+    Screen.AddIncome.route,
+    Screen.AddSavingsTransaction.route,
+    Screen.NewBudgetCycleSetup.route
+)
+
 @Composable
 fun WeekWiseNavHost() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val hasCustomBackground = LocalHasCustomBackground.current
+    val reducedMotion = rememberReducedMotion()
 
-    val showBottomBar = currentRoute in setOf(
-        Screen.Home.route,
-        Screen.Transactions.route,
-        Screen.Savings.route,
-        Screen.Insights.route
-    )
+    val showBottomBar = currentRoute in topLevelRoutes
 
     Scaffold(
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (showBottomBar) {
+            AnimatedVisibility(
+                visible = showBottomBar,
+                enter = if (reducedMotion) fadeIn(tween(0))
+                else slideInVertically(tween(WeekWiseMotion.TAB_FADE_MS)) { it / 2 } + fadeIn(tween(WeekWiseMotion.TAB_FADE_MS)),
+                exit = if (reducedMotion) fadeOut(tween(0))
+                else slideOutVertically(tween(WeekWiseMotion.TAB_FADE_MS)) { it / 2 } + fadeOut(tween(WeekWiseMotion.TAB_FADE_MS))
+            ) {
                 MinimalFloatingBottomBar(
                     currentRoute = currentRoute,
                     hasCustomBackground = hasCustomBackground,
+                    reducedMotion = reducedMotion,
                     onSelect = { screen ->
                         navController.navigate(screen.route) {
                             popUpTo(navController.graph.findStartDestination().id) {
@@ -126,15 +158,43 @@ fun WeekWiseNavHost() {
         }
     ) { innerPadding ->
         Box(
-            modifier = Modifier
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
+            modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding())
         ) {
             NavHost(
                 navController = navController,
                 startDestination = Screen.Splash.route,
-                enterTransition = { fadeIn(animationSpec = tween(200)) },
-                exitTransition = { fadeOut(animationSpec = tween(150)) }
+                enterTransition = {
+                    val target = targetState.destination.route
+                    when {
+                        reducedMotion -> fadeIn(tween(0))
+                        target in modalRoutes -> slideInVertically(tween(WeekWiseMotion.MODAL_MS)) { it / 10 } + fadeIn(tween(WeekWiseMotion.MODAL_MS))
+                        target in topLevelRoutes -> fadeIn(tween(WeekWiseMotion.TAB_FADE_MS))
+                        else -> slideInHorizontally(tween(WeekWiseMotion.DRILL_MS)) { it / 12 } + fadeIn(tween(WeekWiseMotion.DRILL_MS))
+                    }
+                },
+                exitTransition = {
+                    val target = targetState.destination.route
+                    when {
+                        reducedMotion -> fadeOut(tween(0))
+                        target in modalRoutes -> fadeOut(tween(WeekWiseMotion.TAB_FADE_MS))
+                        target in topLevelRoutes -> fadeOut(tween(WeekWiseMotion.TAB_FADE_MS))
+                        else -> slideOutHorizontally(tween(WeekWiseMotion.DRILL_MS)) { -it / 16 } + fadeOut(tween(WeekWiseMotion.TAB_FADE_MS))
+                    }
+                },
+                popEnterTransition = {
+                    when {
+                        reducedMotion -> fadeIn(tween(0))
+                        initialState.destination.route in modalRoutes -> fadeIn(tween(WeekWiseMotion.TAB_FADE_MS))
+                        else -> slideInHorizontally(tween(WeekWiseMotion.DRILL_MS)) { -it / 12 } + fadeIn(tween(WeekWiseMotion.DRILL_MS))
+                    }
+                },
+                popExitTransition = {
+                    when {
+                        reducedMotion -> fadeOut(tween(0))
+                        initialState.destination.route in modalRoutes -> slideOutVertically(tween(WeekWiseMotion.MODAL_MS)) { it / 10 } + fadeOut(tween(WeekWiseMotion.MODAL_MS))
+                        else -> slideOutHorizontally(tween(WeekWiseMotion.DRILL_MS)) { it / 12 } + fadeOut(tween(WeekWiseMotion.DRILL_MS))
+                    }
+                }
             ) {
                 composable(Screen.Splash.route) {
                     SplashScreen(
@@ -393,8 +453,10 @@ fun WeekWiseNavHost() {
 private fun MinimalFloatingBottomBar(
     currentRoute: String?,
     hasCustomBackground: Boolean,
+    reducedMotion: Boolean,
     onSelect: (Screen) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     val barBg = if (hasCustomBackground) {
         MaterialTheme.colorScheme.surface.copy(alpha = 0.90f)
     } else {
@@ -423,6 +485,7 @@ private fun MinimalFloatingBottomBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .selectableGroup()
                     .padding(horizontal = 4.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -435,7 +498,7 @@ private fun MinimalFloatingBottomBar(
                         } else {
                             Color.Transparent
                         },
-                        animationSpec = tween(200),
+                        animationSpec = if (reducedMotion) tween(0) else tween(200),
                         label = "navPill_${item.label}"
                     )
                     val contentColor by animateColorAsState(
@@ -444,21 +507,36 @@ private fun MinimalFloatingBottomBar(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        animationSpec = tween(200),
+                        animationSpec = if (reducedMotion) tween(0) else tween(200),
                         label = "navTint_${item.label}"
+                    )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (selected) 1.12f else 1f,
+                        animationSpec = if (reducedMotion) tween(0) else spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        ),
+                        label = "navScale_${item.label}"
                     )
 
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(pillColor)
-                            .clickable(
+                            .drawBehind { drawRect(pillColor) }
+                            .selectable(
+                                selected = selected,
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 role = Role.Tab,
-                                onClick = { onSelect(item.screen) }
+                                onClick = {
+                                    if (!selected) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onSelect(item.screen)
+                                }
                             )
                             .padding(vertical = 5.dp, horizontal = 4.dp)
                     ) {
@@ -468,9 +546,14 @@ private fun MinimalFloatingBottomBar(
                         ) {
                             Icon(
                                 imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                contentDescription = item.label,
+                                contentDescription = null,
                                 tint = contentColor,
-                                modifier = Modifier.size(19.dp)
+                                modifier = Modifier
+                                    .size(19.dp)
+                                    .graphicsLayer {
+                                        scaleX = iconScale
+                                        scaleY = iconScale
+                                    }
                             )
                             Text(
                                 text = item.label,
