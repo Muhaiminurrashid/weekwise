@@ -31,7 +31,8 @@ class RecordIncomeUseCase @Inject constructor(
         dateEpochDay: Long,
         allocation: IncomeAllocation,
         savingsPortionMinor: Long = 0L,
-        targetSavingsAccountId: Long? = null
+        targetSavingsAccountId: Long? = null,
+        notes: String = ""
     ): Result<Long> = database.withTransaction {
         if (amountMinor <= 0L) {
             return@withTransaction Result.failure(IllegalArgumentException("Income amount must be greater than zero"))
@@ -109,7 +110,7 @@ class RecordIncomeUseCase @Inject constructor(
                     savingsDao.deleteTransactionById(linkedSavingsTx.id)
                 }
                 linkedSavingsTx != null && toSavings > 0L -> {
-                    val newAccountId = resolvedAccountId!!
+                    val newAccountId = checkNotNull(resolvedAccountId)
                     if (newAccountId == linkedSavingsTx.savingsAccountId) {
                         val delta = toSavings - linkedSavingsTx.amountMinor
                         if (delta < 0L && savingsDao.getAccountBalance(newAccountId) + delta < 0L) {
@@ -137,7 +138,7 @@ class RecordIncomeUseCase @Inject constructor(
                 linkedSavingsTx == null && toSavings > 0L -> {
                     savingsDao.insertTransaction(
                         SavingsTransactionEntity(
-                            savingsAccountId = resolvedAccountId!!,
+                            savingsAccountId = checkNotNull(resolvedAccountId),
                             amountMinor = toSavings,
                             type = SavingsTransactionType.DEPOSIT,
                             dateEpochDay = dateEpochDay,
@@ -166,6 +167,7 @@ class RecordIncomeUseCase @Inject constructor(
                     title = displayTitle,
                     description = description.trim(),
                     transactionDateEpochDay = dateEpochDay,
+                    notes = notes.trim(),
                     incomeAllocation = allocation,
                     incomeSavingsMinor = toSavings,
                     targetSavingsAccountId = resolvedAccountId,
@@ -194,7 +196,7 @@ class RecordIncomeUseCase @Inject constructor(
                 description = description.trim(),
                 transactionDateEpochDay = dateEpochDay,
                 paymentMethod = "",
-                notes = "",
+                notes = notes.trim(),
                 incomeAllocation = allocation,
                 incomeSavingsMinor = toSavings,
                 targetSavingsAccountId = resolvedAccountId,
@@ -214,7 +216,7 @@ class RecordIncomeUseCase @Inject constructor(
         if (toSavings > 0L) {
             savingsDao.insertTransaction(
                 SavingsTransactionEntity(
-                    savingsAccountId = resolvedAccountId!!,
+                    savingsAccountId = checkNotNull(resolvedAccountId),
                     amountMinor = toSavings,
                     type = SavingsTransactionType.DEPOSIT,
                     dateEpochDay = dateEpochDay,

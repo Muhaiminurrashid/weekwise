@@ -57,6 +57,7 @@ class BudgetRepository @Inject constructor(
                 createdAtEpochMs = now
             )
         )
+        budgetCycleDao.completeOtherActiveCycles(cycleId)
 
         if (savingsAllocationMinor > 0L) {
             val primaryAccount = savingsDao.getPrimaryAccount()
@@ -107,17 +108,23 @@ class BudgetRepository @Inject constructor(
             return@withTransaction Result.success(Unit)
         }
 
-        val (extraIncomeTotal, extraSavingsTotal, extraSpendingTotal) = computeExtraIncomeTotals(cycleId)
+        val (_, _, extraSpendingTotal) = computeExtraIncomeTotals(cycleId)
+        val baseSpending = FinancialCalculator.calculateInitialSpendingBudget(
+            totalIncomeMinor = cycle.totalIncomeMinor,
+            savingsAllocationMinor = newSavingsAllocationMinor
+        )
+        if (baseSpending < extraSpendingTotal) {
+            return@withTransaction Result.failure(
+                IllegalArgumentException("Remaining spending budget cannot cover recorded extra spending income.")
+            )
+        }
 
         val syncResult = syncCycleSavingsDelta(cycleId, delta, requireFullWithdrawal = true)
         if (syncResult.isFailure) {
             return@withTransaction syncResult
         }
 
-        val newInitialSpending = FinancialCalculator.calculateInitialSpendingBudget(
-            totalIncomeMinor = cycle.totalIncomeMinor,
-            savingsAllocationMinor = newSavingsAllocationMinor
-        ) - extraSpendingTotal
+        val newInitialSpending = baseSpending - extraSpendingTotal
         budgetCycleDao.update(
             cycle.copy(
                 savingsAllocationMinor = newSavingsAllocationMinor,
@@ -186,6 +193,15 @@ class BudgetRepository @Inject constructor(
                 IllegalArgumentException("Total income cannot be less than recorded extra income transactions.")
             )
         }
+        val baseSpending = FinancialCalculator.calculateInitialSpendingBudget(
+            totalIncomeMinor = totalIncomeMinor,
+            savingsAllocationMinor = savingsAllocationMinor
+        )
+        if (baseSpending < extraSpendingTotal) {
+            return@withTransaction Result.failure(
+                IllegalArgumentException("Spending budget cannot be less than recorded extra spending income.")
+            )
+        }
 
         val delta = savingsAllocationMinor - cycle.savingsAllocationMinor
         val syncResult = syncCycleSavingsDelta(cycleId, delta, requireFullWithdrawal = true)
@@ -193,10 +209,7 @@ class BudgetRepository @Inject constructor(
             return@withTransaction syncResult
         }
 
-        val newInitialSpending = FinancialCalculator.calculateInitialSpendingBudget(
-            totalIncomeMinor = totalIncomeMinor,
-            savingsAllocationMinor = savingsAllocationMinor
-        ) - extraSpendingTotal
+        val newInitialSpending = baseSpending - extraSpendingTotal
 
         budgetCycleDao.update(
             cycle.copy(
@@ -291,10 +304,11 @@ class BudgetRepository @Inject constructor(
             )
         } else {
             val neededReduction = -delta
+            val balancesByAccount = targetAccountIds.associateWith {
+                savingsDao.getAccountBalance(it).coerceAtLeast(0L)
+            }
             if (requireFullWithdrawal) {
-                val totalAvailable = targetAccountIds.sumOf {
-                    savingsDao.getAccountBalance(it).coerceAtLeast(0L)
-                }
+                val totalAvailable = balancesByAccount.values.sum()
                 if (totalAvailable < neededReduction) {
                     return Result.failure(
                         IllegalStateException("Insufficient savings balance to reduce cycle savings allocation.")
@@ -304,7 +318,7 @@ class BudgetRepository @Inject constructor(
             var remainingReduction = neededReduction
             for (accountId in targetAccountIds) {
                 if (remainingReduction <= 0L) break
-                val availableBalance = savingsDao.getAccountBalance(accountId)
+                val availableBalance = balancesByAccount[accountId] ?: 0L
                 val withdrawAmount = minOf(remainingReduction, availableBalance).coerceAtLeast(0L)
                 if (withdrawAmount > 0L) {
                     savingsDao.insertTransaction(

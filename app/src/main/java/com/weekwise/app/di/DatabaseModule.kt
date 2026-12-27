@@ -1,6 +1,8 @@
 package com.weekwise.app.di
 
+import android.content.ContentValues
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
@@ -18,11 +20,6 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
-import javax.inject.Provider
 import javax.inject.Singleton
 
 @Module
@@ -32,10 +29,7 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDatabase(
-        @ApplicationContext context: Context,
-        categoryDaoProvider: Provider<CategoryDao>,
-        incomeSourceDaoProvider: Provider<IncomeSourceDao>,
-        savingsDaoProvider: Provider<SavingsDao>
+        @ApplicationContext context: Context
     ): WeekWiseDatabase {
         return Room.databaseBuilder(
             context,
@@ -46,14 +40,38 @@ object DatabaseModule {
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     super.onCreate(db)
-                    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                        categoryDaoProvider.get().insertAll(
-                            DatabaseSeeder.defaultExpenseCategories + DatabaseSeeder.defaultIncomeCategories
-                        )
-                        incomeSourceDaoProvider.get().insertAll(DatabaseSeeder.defaultIncomeSources)
-                        savingsDaoProvider.get().insertAccount(
-                            DatabaseSeeder.defaultSavingsAccount(DateUtils.nowEpochMs())
-                        )
+                    db.beginTransaction()
+                    try {
+                        val allCategories = DatabaseSeeder.defaultExpenseCategories + DatabaseSeeder.defaultIncomeCategories
+                        allCategories.forEach { category ->
+                            val values = ContentValues().apply {
+                                put("name", category.name)
+                                put("iconKey", category.iconKey)
+                                put("colorHex", category.colorHex)
+                                put("type", category.type.name)
+                                put("isCustom", if (category.isCustom) 1 else 0)
+                            }
+                            db.insert("categories", SQLiteDatabase.CONFLICT_IGNORE, values)
+                        }
+                        DatabaseSeeder.defaultIncomeSources.forEach { source ->
+                            val values = ContentValues().apply {
+                                put("name", source.name)
+                                put("iconKey", source.iconKey)
+                                put("isDefault", if (source.isDefault) 1 else 0)
+                            }
+                            db.insert("income_sources", SQLiteDatabase.CONFLICT_IGNORE, values)
+                        }
+                        val defaultAccount = DatabaseSeeder.defaultSavingsAccount(DateUtils.nowEpochMs())
+                        val accountValues = ContentValues().apply {
+                            put("name", defaultAccount.name)
+                            put("targetAmountMinor", defaultAccount.targetAmountMinor)
+                            put("iconKey", defaultAccount.iconKey)
+                            put("createdAtEpochMs", defaultAccount.createdAtEpochMs)
+                        }
+                        db.insert("savings_accounts", SQLiteDatabase.CONFLICT_IGNORE, accountValues)
+                        db.setTransactionSuccessful()
+                    } finally {
+                        db.endTransaction()
                     }
                 }
             })

@@ -33,6 +33,12 @@ class CycleRolloverUseCase @Inject constructor(
         newIncomeMinor: Long,
         newSavingsAllocationMinor: Long
     ): Long = database.withTransaction {
+        require(durationDays in 1..31) { "Cycle duration must be between 1 and 31 days" }
+        require(newIncomeMinor >= 0L) { "Cycle income cannot be negative" }
+        require(newSavingsAllocationMinor in 0L..newIncomeMinor) {
+            "Savings allocation must be between 0 and total income"
+        }
+
         val now = DateUtils.nowEpochMs()
         var carryForwardMinor = 0L
 
@@ -55,19 +61,18 @@ class CycleRolloverUseCase @Inject constructor(
                     RolloverOption.ADD_TO_SAVINGS -> {
                         if (leftover > 0L) {
                             val accountId = targetSavingsAccountId ?: savingsDao.getPrimaryAccount()?.id
-                            if (accountId != null) {
-                                savingsDao.insertTransaction(
-                                    SavingsTransactionEntity(
-                                        savingsAccountId = accountId,
-                                        amountMinor = leftover,
-                                        type = SavingsTransactionType.ROLLOVER,
-                                        dateEpochDay = newStartDateEpochDay,
-                                        description = "Leftover rolled into savings from previous week",
-                                        budgetCycleId = prevCycle.id,
-                                        createdAtEpochMs = now
-                                    )
+                                ?: throw IllegalStateException("No savings goal available to receive leftover rollover.")
+                            savingsDao.insertTransaction(
+                                SavingsTransactionEntity(
+                                    savingsAccountId = accountId,
+                                    amountMinor = leftover,
+                                    type = SavingsTransactionType.ROLLOVER,
+                                    dateEpochDay = newStartDateEpochDay,
+                                    description = "Leftover rolled into savings from previous week",
+                                    budgetCycleId = prevCycle.id,
+                                    createdAtEpochMs = now
                                 )
-                            }
+                            )
                         }
                     }
                     RolloverOption.KEEP_SEPARATE -> {
@@ -99,22 +104,22 @@ class CycleRolloverUseCase @Inject constructor(
                 createdAtEpochMs = now
             )
         )
+        budgetCycleDao.completeOtherActiveCycles(newCycleId)
 
         if (newSavingsAllocationMinor > 0L) {
             val accountId = targetSavingsAccountId ?: savingsDao.getPrimaryAccount()?.id
-            if (accountId != null) {
-                savingsDao.insertTransaction(
-                    SavingsTransactionEntity(
-                        savingsAccountId = accountId,
-                        amountMinor = newSavingsAllocationMinor,
-                        type = SavingsTransactionType.ALLOCATION,
-                        dateEpochDay = newStartDateEpochDay,
-                        description = "Weekly savings allocation",
-                        budgetCycleId = newCycleId,
-                        createdAtEpochMs = now
-                    )
+                ?: throw IllegalStateException("No savings goal available for weekly savings allocation.")
+            savingsDao.insertTransaction(
+                SavingsTransactionEntity(
+                    savingsAccountId = accountId,
+                    amountMinor = newSavingsAllocationMinor,
+                    type = SavingsTransactionType.ALLOCATION,
+                    dateEpochDay = newStartDateEpochDay,
+                    description = "Weekly savings allocation",
+                    budgetCycleId = newCycleId,
+                    createdAtEpochMs = now
                 )
-            }
+            )
         }
 
         newCycleId
