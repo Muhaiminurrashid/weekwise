@@ -148,6 +148,10 @@ fun ThemeSelectionScreen(
         }
     }
 
+    val palettePairs = remember(filteredPalettes) {
+        filteredPalettes.chunked(2)
+    }
+
     if (showResetDialog) {
         AlertDialog(
             onDismissRequest = { showResetDialog = false },
@@ -230,14 +234,17 @@ fun ThemeSelectionScreen(
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        item {
+                        item(key = "cat_all") {
                             FilterChip(
                                 selected = selectedCategory == null,
                                 onClick = { selectedCategory = null },
                                 label = { Text("All (${AppThemePalette.entries.size})") }
                             )
                         }
-                        items(ThemeCategory.entries) { category ->
+                        items(
+                            items = ThemeCategory.entries,
+                            key = { it.name }
+                        ) { category ->
                             FilterChip(
                                 selected = selectedCategory == category,
                                 onClick = {
@@ -250,10 +257,14 @@ fun ThemeSelectionScreen(
                 }
             }
 
-            items(filteredPalettes.chunked(2)) { pair ->
+            items(
+                items = palettePairs,
+                key = { pair -> pair.joinToString("_") { it.name } }
+            ) { pair ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .animateItem()
                         .selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {

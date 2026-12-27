@@ -1,5 +1,6 @@
 package com.weekwise.app.data.entity
 
+import androidx.compose.runtime.Immutable
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -59,6 +60,7 @@ data class TransactionEntity(
     val updatedAtEpochMs: Long
 )
 
+@Immutable
 data class TransactionWithCategory(
     @Embedded val transaction: TransactionEntity,
     @Relation(

@@ -1,6 +1,7 @@
 package com.weekwise.app.presentation.components
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Category
@@ -9,7 +10,6 @@ import androidx.compose.material.icons.rounded.LaptopMac
 import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Payments
-import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.School
@@ -19,8 +19,10 @@ import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import java.util.concurrent.ConcurrentHashMap
 
 object CategoryIconMapper {
+    private val colorCache = ConcurrentHashMap<String, Color>()
     val availableIcons = listOf(
         "restaurant" to "Food",
         "directions_bus" to "Transport",
@@ -46,7 +48,7 @@ object CategoryIconMapper {
         "school" -> Icons.Rounded.School
         "shopping_bag" -> Icons.Rounded.ShoppingBag
         "movie" -> Icons.Rounded.Movie
-        "receipt_long" -> Icons.Rounded.ReceiptLong
+        "receipt_long" -> Icons.AutoMirrored.Rounded.ReceiptLong
         "medical_services" -> Icons.Rounded.MedicalServices
         "spa" -> Icons.Rounded.Spa
         "account_balance_wallet" -> Icons.Rounded.AccountBalanceWallet
@@ -60,10 +62,12 @@ object CategoryIconMapper {
     }
 
     fun colorFor(hex: String, fallback: Color = Color(0xFF2563EB)): Color {
-        return try {
-            Color(android.graphics.Color.parseColor(hex))
-        } catch (_: Exception) {
-            fallback
+        return colorCache.getOrPut(hex) {
+            try {
+                Color(android.graphics.Color.parseColor(hex))
+            } catch (_: Exception) {
+                fallback
+            }
         }
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -298,103 +299,91 @@ fun CategoryManagementScreen(
                 modifier = Modifier.fillMaxSize()
             ) {
                 if (selectedTab == 0) {
-                    item {
+                    items(
+                        items = categories,
+                        key = { "cat_${it.id}" }
+                    ) { cat ->
+                        val tint = CategoryIconMapper.colorFor(cat.colorHex, MaterialTheme.colorScheme.primary)
                         BentoCard(
-                            contentPadding = PaddingValues(vertical = 4.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateItem()
                         ) {
-                            categories.forEachIndexed { idx, cat ->
-                                val tint = CategoryIconMapper.colorFor(cat.colorHex, MaterialTheme.colorScheme.primary)
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    SquircleIconBadge(
-                                        icon = CategoryIconMapper.iconFor(cat.iconKey),
-                                        tint = tint,
-                                        size = 32.dp,
-                                        iconSize = 16.dp,
-                                        contentDescription = cat.name
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SquircleIconBadge(
+                                    icon = CategoryIconMapper.iconFor(cat.iconKey),
+                                    tint = tint,
+                                    size = 32.dp,
+                                    iconSize = 16.dp,
+                                    contentDescription = null
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = cat.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold
                                     )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = cat.name,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Text(
-                                            text = "${cat.type.name.lowercase().replaceFirstChar { it.uppercase() }} · ${if (cat.isCustom) "Custom" else "Default"}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    if (cat.isCustom) {
-                                        IconButton(onClick = { editingCategory = cat }) {
-                                            Icon(Icons.Rounded.Edit, contentDescription = "Edit")
-                                        }
-                                        IconButton(onClick = { deletingCategory = cat }) {
-                                            Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = extra.danger)
-                                        }
-                                    }
+                                    Text(
+                                        text = "${cat.type.name.lowercase().replaceFirstChar { it.uppercase() }} · ${if (cat.isCustom) "Custom" else "Default"}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
-                                if (idx < categories.lastIndex) {
-                                    HorizontalDivider(
-                                        thickness = 0.5.dp,
-                                        color = hairlineDividerColor(),
-                                        modifier = Modifier.padding(horizontal = 14.dp)
-                                    )
+                                if (cat.isCustom) {
+                                    IconButton(onClick = { editingCategory = cat }) {
+                                        Icon(Icons.Rounded.Edit, contentDescription = "Edit")
+                                    }
+                                    IconButton(onClick = { deletingCategory = cat }) {
+                                        Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = extra.danger)
+                                    }
                                 }
                             }
                         }
                     }
                 } else {
-                    item {
+                    items(
+                        items = incomeSources,
+                        key = { "src_${it.id}" }
+                    ) { source ->
                         BentoCard(
-                            contentPadding = PaddingValues(vertical = 4.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateItem()
                         ) {
-                            incomeSources.forEachIndexed { idx, source ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    SquircleIconBadge(
-                                        icon = Icons.Rounded.Payments,
-                                        tint = extra.success,
-                                        size = 32.dp,
-                                        iconSize = 16.dp,
-                                        contentDescription = source.name
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SquircleIconBadge(
+                                    icon = Icons.Rounded.Payments,
+                                    tint = extra.success,
+                                    size = 32.dp,
+                                    iconSize = 16.dp,
+                                    contentDescription = null
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = source.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold
                                     )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = source.name,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Text(
-                                            text = if (source.isDefault) "Default" else "Custom",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    if (!source.isDefault) {
-                                        IconButton(onClick = { deletingSource = source }) {
-                                            Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = extra.danger)
-                                        }
-                                    }
+                                    Text(
+                                        text = if (source.isDefault) "Default" else "Custom",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
-                                if (idx < incomeSources.lastIndex) {
-                                    HorizontalDivider(
-                                        thickness = 0.5.dp,
-                                        color = hairlineDividerColor(),
-                                        modifier = Modifier.padding(horizontal = 14.dp)
-                                    )
+                                if (!source.isDefault) {
+                                    IconButton(onClick = { deletingSource = source }) {
+                                        Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = extra.danger)
+                                    }
                                 }
                             }
                         }
