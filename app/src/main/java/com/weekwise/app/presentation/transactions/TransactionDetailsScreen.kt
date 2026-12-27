@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,6 +43,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.data.entity.TransactionType
+import com.weekwise.app.data.entity.TransactionWithCategory
+import kotlinx.coroutines.flow.map
 import com.weekwise.app.presentation.components.BentoCard
 import com.weekwise.app.presentation.components.BentoEyebrow
 import com.weekwise.app.presentation.components.BentoRow
@@ -62,8 +65,14 @@ fun TransactionDetailsScreen(
     onEditIncome: (Long) -> Unit,
     viewModel: TransactionsViewModel = hiltViewModel()
 ) {
-    val item by viewModel.observeTransactionDetails(transactionId)
-        .collectAsStateWithLifecycle(initialValue = null)
+    val detailStateFlow = remember(transactionId) {
+        viewModel.observeTransactionDetails(transactionId).map { tx -> Pair(false, tx) }
+    }
+    val detailState by detailStateFlow.collectAsStateWithLifecycle(
+        initialValue = Pair(true, null as TransactionWithCategory?)
+    )
+    val isLoading = detailState.first
+    val item = detailState.second
     val currencyCode by viewModel.currencyCode.collectAsStateWithLifecycle()
     val extra = LocalExtraColors.current
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -142,7 +151,16 @@ fun TransactionDetailsScreen(
         }
     ) { padding ->
         val txWithCat = item
-        if (txWithCat == null) {
+        if (isLoading) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            ) {
+                CircularProgressIndicator()
+            }
+        } else if (txWithCat == null) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
