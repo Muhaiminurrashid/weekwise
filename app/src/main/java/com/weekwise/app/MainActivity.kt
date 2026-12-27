@@ -6,12 +6,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.weekwise.app.data.preferences.UserPreferences
 import com.weekwise.app.data.preferences.UserPreferencesDataStore
 import com.weekwise.app.presentation.navigation.WeekWiseNavHost
-import com.weekwise.app.presentation.theme.ThemeMode
 import com.weekwise.app.presentation.theme.WeekWiseTheme
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -24,11 +23,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val themeMode by preferencesDataStore.preferences
-                .map { it.themeMode }
-                .collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
+            val prefs: UserPreferences? by preferencesDataStore.preferences
+                .collectAsStateWithLifecycle(initialValue = null)
 
-            WeekWiseTheme(themeMode = themeMode) {
+            val loadedPrefs = prefs ?: return@setContent
+
+            WeekWiseTheme(
+                themeMode = loadedPrefs.themeMode,
+                themePalette = loadedPrefs.themePalette,
+                useAmoledBlack = loadedPrefs.useAmoledBlack,
+                cornerStyle = loadedPrefs.cornerStyle,
+                fontStyle = loadedPrefs.fontStyle
+            ) {
                 WeekWiseNavHost()
             }
         }
