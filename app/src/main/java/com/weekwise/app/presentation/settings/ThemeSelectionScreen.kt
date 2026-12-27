@@ -3,7 +3,14 @@ package com.weekwise.app.presentation.settings
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -553,11 +560,21 @@ private fun ThemePaletteCard(
     modifier: Modifier = Modifier
 ) {
     val preview = palette.previewColors()
+    val animatedBorderWidth by animateDpAsState(
+        targetValue = if (selected) 1.75.dp else 0.75.dp,
+        animationSpec = tween(200),
+        label = "themeBorderWidth"
+    )
+    val animatedBorderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else borderColor,
+        animationSpec = tween(200),
+        label = "themeBorderColor"
+    )
     Card(
         colors = weekWiseCardColors(),
         border = BorderStroke(
-            width = if (selected) 1.75.dp else 0.75.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else borderColor
+            width = animatedBorderWidth,
+            color = animatedBorderColor
         ),
         shape = MaterialTheme.shapes.large,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -595,7 +612,11 @@ private fun ThemePaletteCard(
                         .background(preview.primary),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (selected) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = selected,
+                        enter = scaleIn(tween(180)) + fadeIn(tween(180)),
+                        exit = scaleOut(tween(140)) + fadeOut(tween(140))
+                    ) {
                         Icon(
                             imageVector = Icons.Rounded.CheckCircle,
                             contentDescription = "Selected",

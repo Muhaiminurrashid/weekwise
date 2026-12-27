@@ -1,5 +1,10 @@
 package com.weekwise.app.presentation.onboarding
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -46,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.presentation.components.AmountInputField
+import com.weekwise.app.presentation.components.AnimatedCurrencyText
 import com.weekwise.app.presentation.components.BentoCard
 import com.weekwise.app.presentation.components.BentoEyebrow
 import com.weekwise.app.presentation.components.WeekWiseDatePickerDialog
@@ -194,7 +200,11 @@ fun InitialBudgetSetupScreen(
                                 label = { Text("Custom") }
                             )
                         }
-                        if (customDurationSelected || state.durationDays !in listOf(7, 14, 30)) {
+                        AnimatedVisibility(
+                            visible = customDurationSelected || state.durationDays !in listOf(7, 14, 30),
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
                             val parsedDuration = state.durationText.toIntOrNull()
                             val isDurationInvalid = parsedDuration == null || parsedDuration !in 1..365
                             OutlinedTextField(
@@ -248,20 +258,22 @@ fun InitialBudgetSetupScreen(
                             ?: "Initial Daily Budget",
                         color = MaterialTheme.colorScheme.primary
                     )
-                    Text(
-                        text = if (state.validDurationDays != null) {
-                            CurrencyFormatter.format(
-                                state.dailyBudgetMinor,
-                                state.currencyCode,
-                                showDecimalsIfWhole = true
-                            )
-                        } else {
-                            "—"
-                        },
-                        style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Bold
-                    )
+                    if (state.validDurationDays != null) {
+                        AnimatedCurrencyText(
+                            amountMinor = state.dailyBudgetMinor,
+                            currencyCode = state.currencyCode,
+                            showDecimalsIfWhole = true,
+                            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    } else {
+                        Text(
+                            text = "—",
+                            style = MaterialTheme.typography.displaySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                     HorizontalDivider(
                         thickness = 0.5.dp,
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)

@@ -5,6 +5,11 @@ import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -385,29 +390,35 @@ fun SettingsScreen(
                                     }
                                 )
                             }
-                            if (prefs.notificationsEnabled) {
-                                HorizontalDivider(thickness = 0.5.dp, color = hairlineDividerColor())
-                                ToggleRow(
-                                    label = "Daily Check-in Reminder",
-                                    checked = prefs.dailyReminderEnabled,
-                                    onCheckedChange = { daily ->
-                                        viewModel.updateNotifications(true, daily, prefs.spendingWarningEnabled, prefs.weeklyReportEnabled)
-                                    }
-                                )
-                                ToggleRow(
-                                    label = "Overspending Alerts",
-                                    checked = prefs.spendingWarningEnabled,
-                                    onCheckedChange = { warning ->
-                                        viewModel.updateNotifications(true, prefs.dailyReminderEnabled, warning, prefs.weeklyReportEnabled)
-                                    }
-                                )
-                                ToggleRow(
-                                    label = "Weekly Report Summary",
-                                    checked = prefs.weeklyReportEnabled,
-                                    onCheckedChange = { weekly ->
-                                        viewModel.updateNotifications(true, prefs.dailyReminderEnabled, prefs.spendingWarningEnabled, weekly)
-                                    }
-                                )
+                            AnimatedVisibility(
+                                visible = prefs.notificationsEnabled,
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut()
+                            ) {
+                                Column {
+                                    HorizontalDivider(thickness = 0.5.dp, color = hairlineDividerColor())
+                                    ToggleRow(
+                                        label = "Daily Check-in Reminder",
+                                        checked = prefs.dailyReminderEnabled,
+                                        onCheckedChange = { daily ->
+                                            viewModel.updateNotifications(true, daily, prefs.spendingWarningEnabled, prefs.weeklyReportEnabled)
+                                        }
+                                    )
+                                    ToggleRow(
+                                        label = "Overspending Alerts",
+                                        checked = prefs.spendingWarningEnabled,
+                                        onCheckedChange = { warning ->
+                                            viewModel.updateNotifications(true, prefs.dailyReminderEnabled, warning, prefs.weeklyReportEnabled)
+                                        }
+                                    )
+                                    ToggleRow(
+                                        label = "Weekly Report Summary",
+                                        checked = prefs.weeklyReportEnabled,
+                                        onCheckedChange = { weekly ->
+                                            viewModel.updateNotifications(true, prefs.dailyReminderEnabled, prefs.spendingWarningEnabled, weekly)
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

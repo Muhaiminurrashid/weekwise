@@ -54,6 +54,7 @@ import com.weekwise.app.data.entity.SavingsAccountSummary
 import com.weekwise.app.data.entity.SavingsTransactionEntity
 import com.weekwise.app.data.entity.SavingsTransactionType
 import com.weekwise.app.presentation.components.AmountInputField
+import com.weekwise.app.presentation.components.AnimatedCurrencyText
 import com.weekwise.app.presentation.components.BentoCard
 import com.weekwise.app.presentation.components.BentoEyebrow
 import com.weekwise.app.presentation.components.BentoProgressBar
@@ -163,12 +164,11 @@ fun SavingsDashboardScreen(
                                 iconSize = 15.dp
                             )
                         }
-                        Text(
-                            text = CurrencyFormatter.format(state.totalSavingsMinor, state.currencyCode),
+                        AnimatedCurrencyText(
+                            amountMinor = state.totalSavingsMinor,
+                            currencyCode = state.currencyCode,
                             style = MaterialTheme.typography.displayMedium,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = Color.White
                         )
                         Text(
                             text = "${state.accounts.size} active savings ${if (state.accounts.size == 1) "goal" else "goals"}",
