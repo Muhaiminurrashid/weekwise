@@ -11,9 +11,9 @@ data class PalettePreviewColors(
 
 fun AppThemePalette.previewColors(): PalettePreviewColors = when (this) {
     AppThemePalette.OCEAN_BLUE -> PalettePreviewColors(
-        primary = Color(0xFF2563EB),
+        primary = Color(0xFF1D4ED8),
         secondary = Color(0xFF0F766E),
-        heroEnd = Color(0xFF1E3A8A)
+        heroEnd = Color(0xFF1E2D4A)
     )
     AppThemePalette.EMERALD_MINT -> PalettePreviewColors(
         primary = Color(0xFF047857),

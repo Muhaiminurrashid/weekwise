@@ -8,8 +8,9 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -130,22 +131,27 @@ fun WeekWiseTheme(
         ThemeMode.DARK -> true
     }
 
-    val (colorScheme, extraColors) = resolveThemePalette(
-        palette = themePalette,
-        isDark = isDark,
-        useAmoledBlack = useAmoledBlack
-    )
+    val (colorScheme, extraColors) = remember(themePalette, isDark, useAmoledBlack) {
+        resolveThemePalette(
+            palette = themePalette,
+            isDark = isDark,
+            useAmoledBlack = useAmoledBlack
+        )
+    }
+    val typography = remember(fontStyle) { typographyFor(fontStyle) }
+    val shapes = remember(cornerStyle) { shapesFor(cornerStyle) }
 
     if (updateSystemBars) {
         val view = LocalView.current
         if (!view.isInEditMode) {
-            SideEffect {
+            DisposableEffect(view, isDark) {
                 val window = (view.context as? Activity)?.window
                 if (window != null) {
                     val controller = WindowCompat.getInsetsController(window, view)
                     controller.isAppearanceLightStatusBars = !isDark
                     controller.isAppearanceLightNavigationBars = !isDark
                 }
+                onDispose { }
             }
         }
     }
@@ -157,8 +163,8 @@ fun WeekWiseTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = typographyFor(fontStyle),
-            shapes = shapesFor(cornerStyle),
+            typography = typography,
+            shapes = shapes,
             content = content
         )
     }

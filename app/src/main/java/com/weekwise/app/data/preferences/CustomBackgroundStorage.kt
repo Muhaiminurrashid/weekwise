@@ -1,6 +1,7 @@
 package com.weekwise.app.data.preferences
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -73,6 +74,9 @@ class CustomBackgroundStorage @Inject constructor(
                 }
 
                 validateImageFile(candidate, extension)
+                if (extension != "gif") {
+                    downscaleIfNeeded(candidate, extension)
+                }
 
                 // Commit preference first so the app never points to an already-deleted old file
                 // if commit fails, and only delete old files after commit succeeds.
@@ -156,9 +160,44 @@ class CustomBackgroundStorage @Inject constructor(
         }.getOrNull()
     }
 
+    private fun downscaleIfNeeded(file: File, extension: String) {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+        if (maxDim <= TARGET_MAX_DIMENSION) return
+
+        var inSampleSize = 1
+        while ((maxDim / inSampleSize) > TARGET_MAX_DIMENSION * 2) {
+            inSampleSize *= 2
+        }
+        val decodeOpts = BitmapFactory.Options().apply { this.inSampleSize = inSampleSize }
+        val decoded = BitmapFactory.decodeFile(file.absolutePath, decodeOpts) ?: return
+        val scale = TARGET_MAX_DIMENSION.toFloat() / maxOf(decoded.width, decoded.height).toFloat()
+        val finalBitmap = if (scale < 1f) {
+            val w = (decoded.width * scale).toInt().coerceAtLeast(1)
+            val h = (decoded.height * scale).toInt().coerceAtLeast(1)
+            Bitmap.createScaledBitmap(decoded, w, h, true).also {
+                if (it !== decoded) decoded.recycle()
+            }
+        } else {
+            decoded
+        }
+        val compressFormat = when (extension) {
+            "png" -> Bitmap.CompressFormat.PNG
+            "webp" -> Bitmap.CompressFormat.WEBP_LOSSY
+            else -> Bitmap.CompressFormat.JPEG
+        }
+        FileOutputStream(file).use { out ->
+            finalBitmap.compress(compressFormat, 90, out)
+            out.flush()
+        }
+        finalBitmap.recycle()
+    }
+
     companion object {
         const val MAX_BACKGROUND_BYTES = 20L * 1024L * 1024L
         const val MAX_IMAGE_DIMENSION = 8192
+        private const val TARGET_MAX_DIMENSION = 2160
         private val SUPPORTED_EXTENSIONS = setOf("png", "gif", "jpg", "jpeg", "webp")
     }
 }
