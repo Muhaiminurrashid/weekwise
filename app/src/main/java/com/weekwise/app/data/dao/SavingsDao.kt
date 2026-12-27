@@ -52,6 +52,9 @@ interface SavingsDao {
     @Query("SELECT * FROM savings_accounts ORDER BY createdAtEpochMs ASC LIMIT 1")
     suspend fun getPrimaryAccount(): SavingsAccountEntity?
 
+    @Query("SELECT * FROM savings_accounts WHERE id = :accountId LIMIT 1")
+    suspend fun getAccountById(accountId: Long): SavingsAccountEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAccount(account: SavingsAccountEntity): Long
 
@@ -107,8 +110,23 @@ interface SavingsDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransaction(tx: SavingsTransactionEntity): Long
 
+    @Update
+    suspend fun updateTransaction(tx: SavingsTransactionEntity)
+
+    @Query("SELECT * FROM savings_transactions WHERE sourceTransactionId = :sourceTransactionId LIMIT 1")
+    suspend fun getBySourceTransactionId(sourceTransactionId: Long): SavingsTransactionEntity?
+
+    @Query("SELECT * FROM savings_transactions WHERE id = :id LIMIT 1")
+    suspend fun getTransactionById(id: Long): SavingsTransactionEntity?
+
     @Query("DELETE FROM savings_transactions WHERE id = :id")
     suspend fun deleteTransactionById(id: Long)
+
+    @Query("UPDATE savings_transactions SET budgetCycleId = NULL, sourceTransactionId = NULL WHERE budgetCycleId = :cycleId")
+    suspend fun unlinkCycleTransactions(cycleId: Long)
+
+    @Query("SELECT COUNT(*) FROM savings_transactions WHERE savingsAccountId = :accountId AND budgetCycleId IS NOT NULL")
+    suspend fun countCycleTransactionsForAccount(accountId: Long): Int
 
     @Query("DELETE FROM savings_transactions WHERE budgetCycleId = :cycleId")
     suspend fun deleteTransactionsByCycleId(cycleId: Long)

@@ -50,6 +50,8 @@ data class TransactionEntity(
     val paymentMethod: String = "",
     val notes: String = "",
     val incomeAllocation: IncomeAllocation? = null,
+    val incomeSavingsMinor: Long = 0L,
+    val targetSavingsAccountId: Long? = null,
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long
 )

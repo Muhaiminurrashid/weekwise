@@ -8,8 +8,10 @@ import com.weekwise.app.data.dao.TransactionDao
 import com.weekwise.app.data.database.WeekWiseDatabase
 import com.weekwise.app.data.entity.BudgetCycleEntity
 import com.weekwise.app.data.entity.CycleStatus
+import com.weekwise.app.data.entity.IncomeAllocation
 import com.weekwise.app.data.entity.SavingsTransactionEntity
 import com.weekwise.app.data.entity.SavingsTransactionType
+import com.weekwise.app.data.entity.TransactionType
 import com.weekwise.app.domain.calculation.FinancialCalculator
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -105,30 +107,25 @@ class BudgetRepository @Inject constructor(
             return@withTransaction Result.success(Unit)
         }
 
-        val cyclePositiveTxs = savingsDao.getPositiveTransactionsForCycle(cycleId)
-        val primaryAccount = savingsDao.getPrimaryAccount()
-        if (cyclePositiveTxs.isEmpty() && primaryAccount == null) {
-            return@withTransaction Result.failure(
-                IllegalStateException("No savings account available")
-            )
+        val (extraIncomeTotal, extraSavingsTotal, extraSpendingTotal) = computeExtraIncomeTotals(cycleId)
+
+        val syncResult = syncCycleSavingsDelta(cycleId, delta, requireFullWithdrawal = true)
+        if (syncResult.isFailure) {
+            return@withTransaction syncResult
         }
 
-        // Recalculated initial spending includes all cycle income (base + any added income),
-        // so extraBudgetAllocationMinor must be reset to 0L to avoid double-counting income.
-        // carryForwardMinor is preserved unchanged.
         val newInitialSpending = FinancialCalculator.calculateInitialSpendingBudget(
             totalIncomeMinor = cycle.totalIncomeMinor,
             savingsAllocationMinor = newSavingsAllocationMinor
-        )
+        ) - extraSpendingTotal
         budgetCycleDao.update(
             cycle.copy(
                 savingsAllocationMinor = newSavingsAllocationMinor,
                 initialSpendingBudgetMinor = newInitialSpending,
-                extraBudgetAllocationMinor = 0L
+                extraBudgetAllocationMinor = extraSpendingTotal
             )
         )
 
-        syncCycleSavingsDelta(cycleId, delta)
         Result.success(Unit)
     }
 
@@ -163,14 +160,43 @@ class BudgetRepository @Inject constructor(
             ?: return@withTransaction Result.failure(IllegalStateException("Budget cycle not found"))
 
         if (status == CycleStatus.ACTIVE) {
-            budgetCycleDao.completeOtherActiveCycles(cycleId)
+            if (cycle.status == CycleStatus.COMPLETED) {
+                return@withTransaction Result.failure(
+                    IllegalStateException("Completed budget cycles cannot be reactivated because rollover funds have already been finalized. Start a new cycle instead.")
+                )
+            }
+            val currentActive = budgetCycleDao.getActiveCycle()
+            if (currentActive != null && currentActive.id != cycleId) {
+                return@withTransaction Result.failure(
+                    IllegalStateException("Another budget cycle is already active. Use Start New Cycle to close it with rollover handling.")
+                )
+            }
+        } else if (cycle.status == CycleStatus.ACTIVE && status == CycleStatus.COMPLETED) {
+            if (budgetCycleDao.countActiveCycles() <= 1) {
+                return@withTransaction Result.failure(
+                    IllegalStateException("Cannot complete the only active budget cycle directly. Use Start New Cycle to roll over into a new cycle.")
+                )
+            }
+        }
+
+        val (extraIncomeTotal, extraSavingsTotal, extraSpendingTotal) = computeExtraIncomeTotals(cycleId)
+
+        if (totalIncomeMinor < extraIncomeTotal) {
+            return@withTransaction Result.failure(
+                IllegalArgumentException("Total income cannot be less than recorded extra income transactions.")
+            )
         }
 
         val delta = savingsAllocationMinor - cycle.savingsAllocationMinor
+        val syncResult = syncCycleSavingsDelta(cycleId, delta, requireFullWithdrawal = true)
+        if (syncResult.isFailure) {
+            return@withTransaction syncResult
+        }
+
         val newInitialSpending = FinancialCalculator.calculateInitialSpendingBudget(
             totalIncomeMinor = totalIncomeMinor,
             savingsAllocationMinor = savingsAllocationMinor
-        )
+        ) - extraSpendingTotal
 
         budgetCycleDao.update(
             cycle.copy(
@@ -180,14 +206,10 @@ class BudgetRepository @Inject constructor(
                 savingsAllocationMinor = savingsAllocationMinor,
                 initialSpendingBudgetMinor = newInitialSpending,
                 carryForwardMinor = carryForwardMinor,
-                extraBudgetAllocationMinor = 0L,
+                extraBudgetAllocationMinor = extraSpendingTotal,
                 status = status
             )
         )
-
-        if (delta != 0L) {
-            syncCycleSavingsDelta(cycleId, delta)
-        }
 
         Result.success(Unit)
     }
@@ -195,26 +217,64 @@ class BudgetRepository @Inject constructor(
     suspend fun setCycleActive(cycleId: Long): Result<Unit> = database.withTransaction {
         val cycle = budgetCycleDao.getCycleById(cycleId)
             ?: return@withTransaction Result.failure(IllegalStateException("Budget cycle not found"))
-        budgetCycleDao.completeOtherActiveCycles(cycleId)
+        if (cycle.status == CycleStatus.COMPLETED) {
+            return@withTransaction Result.failure(
+                IllegalStateException("Completed budget cycles cannot be reactivated because rollover funds have already been finalized.")
+            )
+        }
+        val currentActive = budgetCycleDao.getActiveCycle()
+        if (currentActive != null && currentActive.id != cycleId) {
+            return@withTransaction Result.failure(
+                IllegalStateException("Another budget cycle is already active. Complete it via Start New Cycle first.")
+            )
+        }
         budgetCycleDao.update(cycle.copy(status = CycleStatus.ACTIVE))
         Result.success(Unit)
     }
 
-    suspend fun deleteCycle(cycleId: Long) = database.withTransaction {
+    suspend fun deleteCycle(cycleId: Long): Result<Unit> = database.withTransaction {
+        val cycle = budgetCycleDao.getCycleById(cycleId)
+            ?: return@withTransaction Result.failure(IllegalStateException("Budget cycle not found"))
+        if (cycle.status == CycleStatus.ACTIVE) {
+            return@withTransaction Result.failure(
+                IllegalStateException("Cannot delete the active budget cycle. Start a new cycle to close it with rollover handling first.")
+            )
+        }
+        savingsDao.unlinkCycleTransactions(cycleId)
         transactionDao.deleteByCycleId(cycleId)
-        savingsDao.deleteTransactionsByCycleId(cycleId)
         budgetCycleDao.deleteById(cycleId)
+        Result.success(Unit)
     }
 
-    private suspend fun syncCycleSavingsDelta(cycleId: Long, delta: Long) {
-        if (delta == 0L) return
+    private suspend fun computeExtraIncomeTotals(cycleId: Long): Triple<Long, Long, Long> {
+        val incomeTxs = transactionDao.getByCycleAndType(cycleId, TransactionType.INCOME)
+        val extraIncomeTotal = incomeTxs.sumOf { it.amountMinor }
+        val extraSavingsTotal = incomeTxs.sumOf { tx ->
+            when (tx.incomeAllocation) {
+                IncomeAllocation.SAVINGS -> tx.amountMinor
+                IncomeAllocation.SPLIT -> tx.incomeSavingsMinor
+                else -> 0L
+            }
+        }
+        val extraSpendingTotal = extraIncomeTotal - extraSavingsTotal
+        return Triple(extraIncomeTotal, extraSavingsTotal, extraSpendingTotal)
+    }
+
+    private suspend fun syncCycleSavingsDelta(
+        cycleId: Long,
+        delta: Long,
+        requireFullWithdrawal: Boolean
+    ): Result<Unit> {
+        if (delta == 0L) return Result.success(Unit)
         val cyclePositiveTxs = savingsDao.getPositiveTransactionsForCycle(cycleId)
         val primaryAccount = savingsDao.getPrimaryAccount()
         val cycleAccountIds = cyclePositiveTxs.map { it.savingsAccountId }.distinct()
         val targetAccountIds = when {
             cycleAccountIds.isNotEmpty() -> cycleAccountIds
             primaryAccount != null -> listOf(primaryAccount.id)
-            else -> return
+            else -> return Result.failure(
+                IllegalStateException("No savings goal available to sync savings allocation.")
+            )
         }
         val now = DateUtils.nowEpochMs()
         if (delta > 0L) {
@@ -230,7 +290,18 @@ class BudgetRepository @Inject constructor(
                 )
             )
         } else {
-            var remainingReduction = -delta
+            val neededReduction = -delta
+            if (requireFullWithdrawal) {
+                val totalAvailable = targetAccountIds.sumOf {
+                    savingsDao.getAccountBalance(it).coerceAtLeast(0L)
+                }
+                if (totalAvailable < neededReduction) {
+                    return Result.failure(
+                        IllegalStateException("Insufficient savings balance to reduce cycle savings allocation.")
+                    )
+                }
+            }
+            var remainingReduction = neededReduction
             for (accountId in targetAccountIds) {
                 if (remainingReduction <= 0L) break
                 val availableBalance = savingsDao.getAccountBalance(accountId)
@@ -251,5 +322,6 @@ class BudgetRepository @Inject constructor(
                 }
             }
         }
+        return Result.success(Unit)
     }
 }

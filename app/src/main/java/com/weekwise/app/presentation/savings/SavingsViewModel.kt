@@ -86,9 +86,22 @@ class SavingsViewModel @Inject constructor(
         }
     }
 
-    fun updateGoalTarget(account: SavingsAccountSummary, newName: String, newTargetText: String) {
-        val targetMinor = CurrencyFormatter.parseToMinorUnits(newTargetText) ?: return
-        if (newName.isBlank() || targetMinor <= 0L) return
+    fun updateGoalTarget(
+        account: SavingsAccountSummary,
+        newName: String,
+        newTargetText: String,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        if (newName.isBlank()) {
+            onError("Goal name cannot be empty.")
+            return
+        }
+        val targetMinor = CurrencyFormatter.parseToMinorUnits(newTargetText)
+        if (targetMinor == null || targetMinor <= 0L) {
+            onError("Target amount must be greater than zero.")
+            return
+        }
         viewModelScope.launch {
             savingsRepository.updateGoal(
                 SavingsAccountEntity(
@@ -99,6 +112,7 @@ class SavingsViewModel @Inject constructor(
                     createdAtEpochMs = account.createdAtEpochMs
                 )
             )
+            onSuccess()
         }
     }
 
@@ -111,16 +125,25 @@ class SavingsViewModel @Inject constructor(
     fun updateTxIsWithdrawal(w: Boolean) = _txForm.update { it.copy(isWithdrawal = w, errorMessage = null) }
     fun updateTxDate(epochDay: Long) = _txForm.update { it.copy(dateEpochDay = epochDay) }
 
-    fun deleteGoal(accountId: Long, onDone: () -> Unit) {
+    fun deleteGoal(
+        accountId: Long,
+        onDone: () -> Unit,
+        onError: (String) -> Unit = {}
+    ) {
         viewModelScope.launch {
             savingsRepository.deleteGoal(accountId)
-            onDone()
+                .onSuccess { onDone() }
+                .onFailure { err -> onError(err.message ?: "Could not delete savings goal.") }
         }
     }
 
-    fun deleteSavingsTransaction(transactionId: Long) {
+    fun deleteSavingsTransaction(
+        transactionId: Long,
+        onError: (String) -> Unit = {}
+    ) {
         viewModelScope.launch {
             savingsRepository.deleteTransaction(transactionId)
+                .onFailure { err -> onError(err.message ?: "Could not delete savings entry.") }
         }
     }
 

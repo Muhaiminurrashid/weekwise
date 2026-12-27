@@ -44,6 +44,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.data.entity.SavingsTransactionEntity
+import com.weekwise.app.data.entity.SavingsTransactionType
 import com.weekwise.app.presentation.components.AmountInputField
 import com.weekwise.app.presentation.components.ConfirmDialog
 import com.weekwise.app.presentation.theme.LocalExtraColors
@@ -65,6 +66,7 @@ fun SavingsGoalDetailsScreen(
     var showEditDialog by remember { mutableStateOf(false) }
     var showDeleteGoalDialog by remember { mutableStateOf(false) }
     var deletingTx by remember { mutableStateOf<SavingsTransactionEntity?>(null) }
+    var actionError by remember { mutableStateOf<String?>(null) }
 
     if (showDeleteGoalDialog) {
         ConfirmDialog(
@@ -74,7 +76,11 @@ fun SavingsGoalDetailsScreen(
             isDestructive = true,
             onConfirm = {
                 showDeleteGoalDialog = false
-                viewModel.deleteGoal(accountId, onDone = onBack)
+                viewModel.deleteGoal(
+                    accountId = accountId,
+                    onDone = onBack,
+                    onError = { actionError = it }
+                )
             },
             onDismiss = { showDeleteGoalDialog = false }
         )
@@ -87,16 +93,31 @@ fun SavingsGoalDetailsScreen(
             confirmText = "Delete",
             isDestructive = true,
             onConfirm = {
-                viewModel.deleteSavingsTransaction(tx.id)
+                viewModel.deleteSavingsTransaction(
+                    transactionId = tx.id,
+                    onError = { actionError = it }
+                )
                 deletingTx = null
             },
             onDismiss = { deletingTx = null }
         )
     }
 
+    if (actionError != null) {
+        ConfirmDialog(
+            title = "Action Not Allowed",
+            message = actionError!!,
+            confirmText = "OK",
+            dismissText = "",
+            onConfirm = { actionError = null },
+            onDismiss = { actionError = null }
+        )
+    }
+
     if (showEditDialog && currentGoal != null) {
         var name by remember { mutableStateOf(currentGoal.name) }
         var target by remember { mutableStateOf(CurrencyFormatter.minorToEditableString(currentGoal.targetAmountMinor)) }
+        var editError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showEditDialog = false },
             title = { Text("Edit Savings Goal") },
@@ -104,23 +125,41 @@ fun SavingsGoalDetailsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         value = name,
-                        onValueChange = { name = it },
+                        onValueChange = {
+                            name = it
+                            editError = null
+                        },
                         label = { Text("Goal Name") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     AmountInputField(
                         value = target,
-                        onValueChange = { target = it },
+                        onValueChange = {
+                            target = it
+                            editError = null
+                        },
                         label = "Target Amount",
                         currencySymbol = CurrencyFormatter.symbolFor(uiState.currencyCode)
                     )
+                    if (editError != null) {
+                        Text(
+                            text = editError!!,
+                            color = extra.danger,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.updateGoalTarget(currentGoal, name, target)
-                    showEditDialog = false
+                    viewModel.updateGoalTarget(
+                        account = currentGoal,
+                        newName = name,
+                        newTargetText = target,
+                        onSuccess = { showEditDialog = false },
+                        onError = { editError = it }
+                    )
                 }) { Text("Save") }
             },
             dismissButton = {
@@ -217,10 +256,16 @@ fun SavingsGoalDetailsScreen(
                 }
 
                 items(transactions, key = { it.id }) { tx ->
+                    val isUserDeletable = tx.type != SavingsTransactionType.ALLOCATION &&
+                        tx.type != SavingsTransactionType.ROLLOVER &&
+                        tx.sourceTransactionId == null &&
+                        tx.budgetCycleId == null
                     SavingsTransactionRow(
                         tx = tx,
                         currencyCode = uiState.currencyCode,
-                        onDelete = { deletingTx = tx }
+                        onDelete = if (isUserDeletable) {
+                            { deletingTx = tx }
+                        } else null
                     )
                 }
             }

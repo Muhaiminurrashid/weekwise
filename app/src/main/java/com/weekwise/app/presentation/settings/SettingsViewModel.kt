@@ -91,10 +91,22 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun addCustomCategory(name: String, iconKey: String, colorHex: String, type: TransactionType) {
-        if (name.isBlank()) return
+    fun addCustomCategory(
+        name: String,
+        iconKey: String,
+        colorHex: String,
+        type: TransactionType,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        if (name.isBlank()) {
+            onError("Category name cannot be empty.")
+            return
+        }
         viewModelScope.launch {
             categoryRepository.addCustomCategory(name, iconKey, colorHex, type)
+                .onSuccess { onSuccess() }
+                .onFailure { err -> onError(err.message ?: "Could not add category.") }
         }
     }
 
@@ -103,9 +115,14 @@ class SettingsViewModel @Inject constructor(
         name: String,
         iconKey: String,
         colorHex: String,
-        type: TransactionType
+        type: TransactionType,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
     ) {
-        if (name.isBlank()) return
+        if (name.isBlank()) {
+            onError("Category name cannot be empty.")
+            return
+        }
         viewModelScope.launch {
             categoryRepository.updateCategory(
                 category.copy(
@@ -114,7 +131,8 @@ class SettingsViewModel @Inject constructor(
                     colorHex = colorHex,
                     type = type
                 )
-            )
+            ).onSuccess { onSuccess() }
+                .onFailure { err -> onError(err.message ?: "Could not update category.") }
         }
     }
 
@@ -127,16 +145,26 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun addIncomeSource(name: String) {
-        if (name.isBlank()) return
+    fun addIncomeSource(
+        name: String,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        if (name.isBlank()) {
+            onError("Income source name cannot be empty.")
+            return
+        }
         viewModelScope.launch {
             categoryRepository.addIncomeSource(name)
+                .onSuccess { onSuccess() }
+                .onFailure { err -> onError(err.message ?: "Could not add income source.") }
         }
     }
 
     fun deleteIncomeSource(source: IncomeSourceEntity) {
         viewModelScope.launch {
             categoryRepository.deleteIncomeSource(source)
+                .onFailure { err -> _statusMessage.value = err.message ?: "Could not delete income source." }
         }
     }
 

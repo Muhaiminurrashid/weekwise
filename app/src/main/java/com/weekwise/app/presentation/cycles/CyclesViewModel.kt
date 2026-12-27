@@ -47,6 +47,7 @@ data class NewCycleFormState(
     val targetSavingsAccountId: Long? = null,
     val startDateEpochDay: Long = DateUtils.todayEpochDay(),
     val durationDays: Int = 7,
+    val durationText: String = "7",
     val incomeText: String = "",
     val savingsText: String = "",
     val isSaving: Boolean = false,
@@ -118,6 +119,7 @@ class CyclesViewModel @Inject constructor(
                 leftoverMinor = leftover,
                 startDateEpochDay = suggestedStart,
                 durationDays = prefs.defaultCycleDurationDays,
+                durationText = prefs.defaultCycleDurationDays.toString(),
                 incomeText = CurrencyFormatter.minorToEditableString(prefs.defaultWeeklyIncomeMinor),
                 savingsText = CurrencyFormatter.minorToEditableString(prefs.defaultSavingsMinor)
             )
@@ -133,8 +135,22 @@ class CyclesViewModel @Inject constructor(
     fun updateStartDate(epochDay: Long) =
         _newCycleForm.update { it.copy(startDateEpochDay = epochDay) }
 
-    fun updateDuration(days: Int) =
-        _newCycleForm.update { it.copy(durationDays = days.coerceIn(1, 365)) }
+    fun updateDuration(days: Int) {
+        val clamped = days.coerceIn(1, 365)
+        _newCycleForm.update { it.copy(durationDays = clamped, durationText = clamped.toString(), errorMessage = null) }
+    }
+
+    fun updateDurationText(input: String) {
+        val digits = input.filter { it.isDigit() }
+        val parsed = digits.toIntOrNull()
+        _newCycleForm.update {
+            it.copy(
+                durationText = digits,
+                durationDays = if (parsed != null && parsed in 1..365) parsed else it.durationDays,
+                errorMessage = null
+            )
+        }
+    }
 
     fun updateIncomeText(v: String) =
         _newCycleForm.update { it.copy(incomeText = v, errorMessage = null) }
@@ -144,6 +160,11 @@ class CyclesViewModel @Inject constructor(
 
     fun startNewCycle(onSuccess: () -> Unit) {
         val state = _newCycleForm.value
+        val parsedDuration = state.durationText.toIntOrNull()
+        if (parsedDuration == null || parsedDuration !in 1..365) {
+            _newCycleForm.update { it.copy(errorMessage = "Cycle duration must be between 1 and 365 days.") }
+            return
+        }
         val incomeMinor = CurrencyFormatter.parseToMinorUnits(state.incomeText)
         val savingsMinor = CurrencyFormatter.parseToMinorUnits(state.savingsText) ?: 0L
 
@@ -164,7 +185,7 @@ class CyclesViewModel @Inject constructor(
                     rolloverOption = state.rolloverOption,
                     targetSavingsAccountId = state.targetSavingsAccountId ?: savingsAccounts.value.firstOrNull()?.id,
                     newStartDateEpochDay = state.startDateEpochDay,
-                    durationDays = state.durationDays,
+                    durationDays = parsedDuration,
                     newIncomeMinor = incomeMinor,
                     newSavingsAllocationMinor = savingsMinor
                 )
@@ -219,9 +240,20 @@ class CyclesViewModel @Inject constructor(
         }
     }
 
+    private val _deleteCycleError = MutableStateFlow<String?>(null)
+    val deleteCycleError: StateFlow<String?> = _deleteCycleError.asStateFlow()
+
+    fun clearDeleteCycleError() {
+        _deleteCycleError.value = null
+    }
+
     fun deleteCycle(cycleId: Long) {
         viewModelScope.launch {
+            _deleteCycleError.value = null
             budgetRepository.deleteCycle(cycleId)
+                .onFailure { err ->
+                    _deleteCycleError.value = err.message ?: "Could not delete budget cycle"
+                }
         }
     }
 }

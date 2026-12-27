@@ -24,7 +24,7 @@ import com.weekwise.app.data.entity.TransactionEntity
         SavingsTransactionEntity::class,
         IncomeSourceEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(Converters::class)

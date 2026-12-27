@@ -57,8 +57,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.weekwise.app.data.entity.CategoryEntity
+import com.weekwise.app.data.entity.IncomeSourceEntity
 import com.weekwise.app.data.entity.TransactionType
 import com.weekwise.app.presentation.components.CategoryIconMapper
+import com.weekwise.app.presentation.components.ConfirmDialog
 import com.weekwise.app.presentation.theme.LocalExtraColors
 
 private val categoryColorOptions = listOf(
@@ -87,7 +89,37 @@ fun CategoryManagementScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var showAddCategoryDialog by remember { mutableStateOf(false) }
     var editingCategory by remember { mutableStateOf<CategoryEntity?>(null) }
+    var deletingCategory by remember { mutableStateOf<CategoryEntity?>(null) }
     var showAddSourceDialog by remember { mutableStateOf(false) }
+    var deletingSource by remember { mutableStateOf<IncomeSourceEntity?>(null) }
+
+    deletingCategory?.let { cat ->
+        ConfirmDialog(
+            title = "Delete Category",
+            message = "Delete custom category \"${cat.name}\"?",
+            confirmText = "Delete",
+            isDestructive = true,
+            onConfirm = {
+                viewModel.deleteCategory(cat)
+                deletingCategory = null
+            },
+            onDismiss = { deletingCategory = null }
+        )
+    }
+
+    deletingSource?.let { src ->
+        ConfirmDialog(
+            title = "Delete Income Source",
+            message = "Delete custom income source \"${src.name}\"?",
+            confirmText = "Delete",
+            isDestructive = true,
+            onConfirm = {
+                viewModel.deleteIncomeSource(src)
+                deletingSource = null
+            },
+            onDismiss = { deletingSource = null }
+        )
+    }
 
     LaunchedEffect(statusMsg) {
         if (statusMsg != null) {
@@ -97,46 +129,81 @@ fun CategoryManagementScreen(
     }
 
     if (showAddCategoryDialog) {
+        var dialogError by remember { mutableStateOf<String?>(null) }
         CategoryFormDialog(
             initialCategory = null,
+            errorMessage = dialogError,
+            onClearError = { dialogError = null },
             onDismiss = { showAddCategoryDialog = false },
             onSave = { name, icon, color, type ->
-                viewModel.addCustomCategory(name, icon, color, type)
-                showAddCategoryDialog = false
+                viewModel.addCustomCategory(
+                    name = name,
+                    iconKey = icon,
+                    colorHex = color,
+                    type = type,
+                    onSuccess = { showAddCategoryDialog = false },
+                    onError = { dialogError = it }
+                )
             }
         )
     }
 
     editingCategory?.let { cat ->
+        var dialogError by remember(cat.id) { mutableStateOf<String?>(null) }
         CategoryFormDialog(
             initialCategory = cat,
+            errorMessage = dialogError,
+            onClearError = { dialogError = null },
             onDismiss = { editingCategory = null },
             onSave = { name, icon, color, type ->
-                viewModel.updateCustomCategory(cat, name, icon, color, type)
-                editingCategory = null
+                viewModel.updateCustomCategory(
+                    category = cat,
+                    name = name,
+                    iconKey = icon,
+                    colorHex = color,
+                    type = type,
+                    onSuccess = { editingCategory = null },
+                    onError = { dialogError = it }
+                )
             }
         )
     }
 
     if (showAddSourceDialog) {
         var sourceName by remember { mutableStateOf("") }
+        var sourceError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showAddSourceDialog = false },
             title = { Text("New Income Source") },
             text = {
-                OutlinedTextField(
-                    value = sourceName,
-                    onValueChange = { sourceName = it },
-                    label = { Text("Source Name (e.g. Allowance, Bonus)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = sourceName,
+                        onValueChange = {
+                            sourceName = it
+                            sourceError = null
+                        },
+                        label = { Text("Source Name (e.g. Allowance, Bonus)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (sourceError != null) {
+                        Text(
+                            text = sourceError!!,
+                            color = extra.danger,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.addIncomeSource(sourceName)
-                        showAddSourceDialog = false
+                        viewModel.addIncomeSource(
+                            name = sourceName,
+                            onSuccess = { showAddSourceDialog = false },
+                            onError = { sourceError = it }
+                        )
                     },
                     enabled = sourceName.isNotBlank()
                 ) { Text("Add") }
@@ -226,7 +293,7 @@ fun CategoryManagementScreen(
                                     IconButton(onClick = { editingCategory = cat }) {
                                         Icon(Icons.Rounded.Edit, contentDescription = "Edit")
                                     }
-                                    IconButton(onClick = { viewModel.deleteCategory(cat) }) {
+                                    IconButton(onClick = { deletingCategory = cat }) {
                                         Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = extra.danger)
                                     }
                                 }
@@ -265,8 +332,10 @@ fun CategoryManagementScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                IconButton(onClick = { viewModel.deleteIncomeSource(source) }) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = extra.danger)
+                                if (!source.isDefault) {
+                                    IconButton(onClick = { deletingSource = source }) {
+                                        Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = extra.danger)
+                                    }
                                 }
                             }
                         }
@@ -281,9 +350,12 @@ fun CategoryManagementScreen(
 @Composable
 private fun CategoryFormDialog(
     initialCategory: CategoryEntity?,
+    errorMessage: String? = null,
+    onClearError: () -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (name: String, iconKey: String, colorHex: String, type: TransactionType) -> Unit
 ) {
+    val extra = LocalExtraColors.current
     var name by remember(initialCategory?.id) { mutableStateOf(initialCategory?.name ?: "") }
     var selectedType by remember(initialCategory?.id) {
         mutableStateOf(initialCategory?.type ?: TransactionType.EXPENSE)
@@ -302,7 +374,10 @@ private fun CategoryFormDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = {
+                        name = it
+                        onClearError()
+                    },
                     label = { Text("Category Name") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -310,12 +385,18 @@ private fun CategoryFormDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = selectedType == TransactionType.EXPENSE,
-                        onClick = { selectedType = TransactionType.EXPENSE },
+                        onClick = {
+                            selectedType = TransactionType.EXPENSE
+                            onClearError()
+                        },
                         label = { Text("Expense") }
                     )
                     FilterChip(
                         selected = selectedType == TransactionType.INCOME,
-                        onClick = { selectedType = TransactionType.INCOME },
+                        onClick = {
+                            selectedType = TransactionType.INCOME
+                            onClearError()
+                        },
                         label = { Text("Income") }
                     )
                 }
@@ -352,6 +433,13 @@ private fun CategoryFormDialog(
                             }
                         )
                     }
+                }
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage,
+                        color = extra.danger,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
         },

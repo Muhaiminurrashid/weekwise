@@ -43,45 +43,132 @@ class RecordIncomeUseCase @Inject constructor(
             IncomeAllocation.SPENDING -> amountMinor to 0L
             IncomeAllocation.SAVINGS -> 0L to amountMinor
             IncomeAllocation.SPLIT -> {
-                val clampedSavings = savingsPortionMinor.coerceIn(0L, amountMinor)
-                (amountMinor - clampedSavings) to clampedSavings
+                if (savingsPortionMinor < 0L || savingsPortionMinor > amountMinor) {
+                    return@withTransaction Result.failure(
+                        IllegalArgumentException("Savings split must be between 0 and total income")
+                    )
+                }
+                (amountMinor - savingsPortionMinor) to savingsPortionMinor
             }
         }
 
+        val resolvedAccountId: Long? = if (toSavings > 0L) {
+            val candidateId = targetSavingsAccountId ?: savingsDao.getPrimaryAccount()?.id
+                ?: return@withTransaction Result.failure(
+                    IllegalStateException("No savings goal available. Create a savings goal first.")
+                )
+            if (savingsDao.getAccountById(candidateId) == null) {
+                return@withTransaction Result.failure(
+                    IllegalStateException("Selected savings goal was not found.")
+                )
+            }
+            candidateId
+        } else {
+            null
+        }
+
         val now = DateUtils.nowEpochMs()
+        val displayTitle = sourceName.ifBlank { "Additional Income" }
 
         if (existingTransactionId != null && existingTransactionId > 0L) {
             val existing = transactionDao.getById(existingTransactionId)
                 ?: return@withTransaction Result.failure(IllegalStateException("Income transaction not found"))
+            if (existing.type != TransactionType.INCOME) {
+                return@withTransaction Result.failure(IllegalStateException("Transaction is not an income entry"))
+            }
+
             val oldCycle = budgetCycleDao.getCycleById(existing.budgetCycleId)
-            if (oldCycle != null) {
-                val oldToSpending = when (existing.incomeAllocation) {
-                    IncomeAllocation.SPENDING, null -> existing.amountMinor
-                    IncomeAllocation.SAVINGS -> 0L
-                    IncomeAllocation.SPLIT -> existing.amountMinor
-                }
-                val oldToSavings = when (existing.incomeAllocation) {
-                    IncomeAllocation.SAVINGS -> existing.amountMinor
-                    else -> 0L
-                }
-                budgetCycleDao.update(
-                    oldCycle.copy(
-                        totalIncomeMinor = (oldCycle.totalIncomeMinor - existing.amountMinor).coerceAtLeast(0L),
-                        extraBudgetAllocationMinor = (oldCycle.extraBudgetAllocationMinor - oldToSpending).coerceAtLeast(0L),
-                        savingsAllocationMinor = (oldCycle.savingsAllocationMinor - oldToSavings).coerceAtLeast(0L)
-                    )
+                ?: return@withTransaction Result.failure(IllegalStateException("Original budget cycle not found"))
+
+            val linkedSavingsTx = savingsDao.getBySourceTransactionId(existingTransactionId)
+            val oldToSavings = when (existing.incomeAllocation) {
+                IncomeAllocation.SAVINGS -> existing.amountMinor
+                IncomeAllocation.SPLIT -> existing.incomeSavingsMinor.takeIf { it > 0L }
+                    ?: (linkedSavingsTx?.amountMinor ?: 0L)
+                IncomeAllocation.SPENDING, null -> 0L
+            }
+            val oldToSpending = existing.amountMinor - oldToSavings
+
+            if (oldCycle.totalIncomeMinor < existing.amountMinor ||
+                oldCycle.extraBudgetAllocationMinor < oldToSpending ||
+                oldCycle.savingsAllocationMinor < oldToSavings
+            ) {
+                return@withTransaction Result.failure(
+                    IllegalStateException("Cycle totals are inconsistent with the existing income transaction")
                 )
             }
+
+            when {
+                linkedSavingsTx != null && toSavings == 0L -> {
+                    val balance = savingsDao.getAccountBalance(linkedSavingsTx.savingsAccountId)
+                    if (balance - linkedSavingsTx.amountMinor < 0L) {
+                        return@withTransaction Result.failure(
+                            IllegalStateException("Cannot remove savings deposit: account balance would become negative.")
+                        )
+                    }
+                    savingsDao.deleteTransactionById(linkedSavingsTx.id)
+                }
+                linkedSavingsTx != null && toSavings > 0L -> {
+                    val newAccountId = resolvedAccountId!!
+                    if (newAccountId == linkedSavingsTx.savingsAccountId) {
+                        val delta = toSavings - linkedSavingsTx.amountMinor
+                        if (delta < 0L && savingsDao.getAccountBalance(newAccountId) + delta < 0L) {
+                            return@withTransaction Result.failure(
+                                IllegalStateException("Cannot reduce savings deposit: account balance would become negative.")
+                            )
+                        }
+                    } else {
+                        if (savingsDao.getAccountBalance(linkedSavingsTx.savingsAccountId) - linkedSavingsTx.amountMinor < 0L) {
+                            return@withTransaction Result.failure(
+                                IllegalStateException("Cannot move savings deposit: original goal balance would become negative.")
+                            )
+                        }
+                    }
+                    savingsDao.updateTransaction(
+                        linkedSavingsTx.copy(
+                            savingsAccountId = newAccountId,
+                            amountMinor = toSavings,
+                            dateEpochDay = dateEpochDay,
+                            description = "From income: $displayTitle",
+                            budgetCycleId = cycleId
+                        )
+                    )
+                }
+                linkedSavingsTx == null && toSavings > 0L -> {
+                    savingsDao.insertTransaction(
+                        SavingsTransactionEntity(
+                            savingsAccountId = resolvedAccountId!!,
+                            amountMinor = toSavings,
+                            type = SavingsTransactionType.DEPOSIT,
+                            dateEpochDay = dateEpochDay,
+                            description = "From income: $displayTitle",
+                            budgetCycleId = cycleId,
+                            sourceTransactionId = existingTransactionId,
+                            createdAtEpochMs = now
+                        )
+                    )
+                }
+            }
+
+            budgetCycleDao.update(
+                oldCycle.copy(
+                    totalIncomeMinor = oldCycle.totalIncomeMinor - existing.amountMinor,
+                    extraBudgetAllocationMinor = oldCycle.extraBudgetAllocationMinor - oldToSpending,
+                    savingsAllocationMinor = oldCycle.savingsAllocationMinor - oldToSavings
+                )
+            )
 
             transactionDao.update(
                 existing.copy(
                     budgetCycleId = cycleId,
                     amountMinor = amountMinor,
                     categoryId = categoryId,
-                    title = sourceName.ifBlank { "Additional Income" },
+                    title = displayTitle,
                     description = description.trim(),
                     transactionDateEpochDay = dateEpochDay,
                     incomeAllocation = allocation,
+                    incomeSavingsMinor = toSavings,
+                    targetSavingsAccountId = resolvedAccountId,
                     updatedAtEpochMs = now
                 )
             )
@@ -103,12 +190,14 @@ class RecordIncomeUseCase @Inject constructor(
                 amountMinor = amountMinor,
                 type = TransactionType.INCOME,
                 categoryId = categoryId,
-                title = sourceName.ifBlank { "Additional Income" },
+                title = displayTitle,
                 description = description.trim(),
                 transactionDateEpochDay = dateEpochDay,
                 paymentMethod = "",
                 notes = "",
                 incomeAllocation = allocation,
+                incomeSavingsMinor = toSavings,
+                targetSavingsAccountId = resolvedAccountId,
                 createdAtEpochMs = now,
                 updatedAtEpochMs = now
             )
@@ -123,46 +212,70 @@ class RecordIncomeUseCase @Inject constructor(
         )
 
         if (toSavings > 0L) {
-            val accountId = targetSavingsAccountId ?: savingsDao.getPrimaryAccount()?.id
-            if (accountId != null) {
-                savingsDao.insertTransaction(
-                    SavingsTransactionEntity(
-                        savingsAccountId = accountId,
-                        amountMinor = toSavings,
-                        type = SavingsTransactionType.DEPOSIT,
-                        dateEpochDay = dateEpochDay,
-                        description = "From income: ${sourceName.ifBlank { "Additional Income" }}",
-                        budgetCycleId = cycleId,
-                        createdAtEpochMs = now
-                    )
+            savingsDao.insertTransaction(
+                SavingsTransactionEntity(
+                    savingsAccountId = resolvedAccountId!!,
+                    amountMinor = toSavings,
+                    type = SavingsTransactionType.DEPOSIT,
+                    dateEpochDay = dateEpochDay,
+                    description = "From income: $displayTitle",
+                    budgetCycleId = cycleId,
+                    sourceTransactionId = txId,
+                    createdAtEpochMs = now
                 )
-            }
+            )
         }
 
         Result.success(txId)
     }
 
-    suspend fun deleteIncome(transactionId: Long) = database.withTransaction {
-        val existing = transactionDao.getById(transactionId) ?: return@withTransaction
+    suspend fun deleteIncome(transactionId: Long): Result<Unit> = database.withTransaction {
+        val existing = transactionDao.getById(transactionId)
+            ?: return@withTransaction Result.failure(IllegalStateException("Income transaction not found"))
+        if (existing.type != TransactionType.INCOME) {
+            return@withTransaction Result.failure(IllegalStateException("Transaction is not an income entry"))
+        }
+
         val cycle = budgetCycleDao.getCycleById(existing.budgetCycleId)
-        if (cycle != null) {
-            val toSpending = when (existing.incomeAllocation) {
-                IncomeAllocation.SPENDING, null -> existing.amountMinor
-                IncomeAllocation.SAVINGS -> 0L
-                IncomeAllocation.SPLIT -> existing.amountMinor
-            }
-            val toSavings = when (existing.incomeAllocation) {
-                IncomeAllocation.SAVINGS -> existing.amountMinor
-                else -> 0L
-            }
-            budgetCycleDao.update(
-                cycle.copy(
-                    totalIncomeMinor = (cycle.totalIncomeMinor - existing.amountMinor).coerceAtLeast(0L),
-                    extraBudgetAllocationMinor = (cycle.extraBudgetAllocationMinor - toSpending).coerceAtLeast(0L),
-                    savingsAllocationMinor = (cycle.savingsAllocationMinor - toSavings).coerceAtLeast(0L)
+            ?: return@withTransaction Result.failure(IllegalStateException("Budget cycle not found"))
+        val linkedSavingsTx = savingsDao.getBySourceTransactionId(transactionId)
+        if (linkedSavingsTx != null) {
+            val balance = savingsDao.getAccountBalance(linkedSavingsTx.savingsAccountId)
+            if (balance - linkedSavingsTx.amountMinor < 0L) {
+                return@withTransaction Result.failure(
+                    IllegalStateException("Cannot delete income: savings account balance would become negative.")
                 )
+            }
+        }
+
+        val toSavings = when (existing.incomeAllocation) {
+            IncomeAllocation.SAVINGS -> existing.amountMinor
+            IncomeAllocation.SPLIT -> existing.incomeSavingsMinor.takeIf { it > 0L }
+                ?: (linkedSavingsTx?.amountMinor ?: 0L)
+            IncomeAllocation.SPENDING, null -> 0L
+        }
+        val toSpending = existing.amountMinor - toSavings
+
+        if (cycle.totalIncomeMinor < existing.amountMinor ||
+            cycle.extraBudgetAllocationMinor < toSpending ||
+            cycle.savingsAllocationMinor < toSavings
+        ) {
+            return@withTransaction Result.failure(
+                IllegalStateException("Cycle totals are inconsistent with the income transaction")
             )
         }
+
+        if (linkedSavingsTx != null) {
+            savingsDao.deleteTransactionById(linkedSavingsTx.id)
+        }
+        budgetCycleDao.update(
+            cycle.copy(
+                totalIncomeMinor = cycle.totalIncomeMinor - existing.amountMinor,
+                extraBudgetAllocationMinor = cycle.extraBudgetAllocationMinor - toSpending,
+                savingsAllocationMinor = cycle.savingsAllocationMinor - toSavings
+            )
+        )
         transactionDao.deleteById(transactionId)
+        Result.success(Unit)
     }
 }

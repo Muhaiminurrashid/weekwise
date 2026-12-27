@@ -3,6 +3,7 @@ package com.weekwise.app.di
 import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.data.dao.BudgetCycleDao
@@ -41,6 +42,7 @@ object DatabaseModule {
             WeekWiseDatabase::class.java,
             "weekwise.db"
         )
+            .addMigrations(MIGRATION_1_2)
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     super.onCreate(db)
@@ -72,4 +74,111 @@ object DatabaseModule {
 
     @Provides
     fun provideIncomeSourceDao(db: WeekWiseDatabase): IncomeSourceDao = db.incomeSourceDao()
+
+    val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE transactions ADD COLUMN incomeSavingsMinor INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE transactions ADD COLUMN targetSavingsAccountId INTEGER DEFAULT NULL")
+            db.execSQL(
+                "UPDATE transactions SET incomeSavingsMinor = amountMinor WHERE type = 'INCOME' AND incomeAllocation = 'SAVINGS'"
+            )
+            db.execSQL("ALTER TABLE savings_transactions ADD COLUMN sourceTransactionId INTEGER DEFAULT NULL")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_savings_transactions_sourceTransactionId ON savings_transactions(sourceTransactionId)"
+            )
+
+            data class LegacyIncome(
+                val id: Long,
+                val cycleId: Long,
+                val amountMinor: Long,
+                val title: String,
+                val dateEpochDay: Long,
+                val allocation: String,
+                val createdAtEpochMs: Long
+            )
+            data class LegacyDeposit(
+                val id: Long,
+                val accountId: Long,
+                val amountMinor: Long,
+                val dateEpochDay: Long,
+                val description: String,
+                val cycleId: Long,
+                val createdAtEpochMs: Long
+            )
+
+            val incomes = mutableListOf<LegacyIncome>()
+            db.query(
+                """
+                SELECT id, budgetCycleId, amountMinor, title, transactionDateEpochDay, incomeAllocation, createdAtEpochMs
+                FROM transactions
+                WHERE type = 'INCOME' AND incomeAllocation IN ('SAVINGS', 'SPLIT')
+                ORDER BY createdAtEpochMs ASC, id ASC
+                """.trimIndent()
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    incomes.add(
+                        LegacyIncome(
+                            id = cursor.getLong(0),
+                            cycleId = cursor.getLong(1),
+                            amountMinor = cursor.getLong(2),
+                            title = cursor.getString(3) ?: "",
+                            dateEpochDay = cursor.getLong(4),
+                            allocation = cursor.getString(5),
+                            createdAtEpochMs = cursor.getLong(6)
+                        )
+                    )
+                }
+            }
+
+            val deposits = mutableListOf<LegacyDeposit>()
+            db.query(
+                """
+                SELECT id, savingsAccountId, amountMinor, dateEpochDay, description, budgetCycleId, createdAtEpochMs
+                FROM savings_transactions
+                WHERE type = 'DEPOSIT' AND sourceTransactionId IS NULL AND budgetCycleId IS NOT NULL
+                ORDER BY createdAtEpochMs ASC, id ASC
+                """.trimIndent()
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    deposits.add(
+                        LegacyDeposit(
+                            id = cursor.getLong(0),
+                            accountId = cursor.getLong(1),
+                            amountMinor = cursor.getLong(2),
+                            dateEpochDay = cursor.getLong(3),
+                            description = cursor.getString(4) ?: "",
+                            cycleId = cursor.getLong(5),
+                            createdAtEpochMs = cursor.getLong(6)
+                        )
+                    )
+                }
+            }
+
+            val usedDepositIds = mutableSetOf<Long>()
+            for (inc in incomes) {
+                val expectedDesc = "From income: ${inc.title.ifBlank { "Additional Income" }}"
+                val match = deposits
+                    .filter { dep ->
+                        dep.id !in usedDepositIds &&
+                            dep.cycleId == inc.cycleId &&
+                            dep.dateEpochDay == inc.dateEpochDay &&
+                            dep.description == expectedDesc &&
+                            if (inc.allocation == "SAVINGS") dep.amountMinor == inc.amountMinor
+                            else dep.amountMinor in 1L..inc.amountMinor
+                    }
+                    .minByOrNull { kotlin.math.abs(it.createdAtEpochMs - inc.createdAtEpochMs) }
+                if (match != null) {
+                    usedDepositIds.add(match.id)
+                    db.execSQL(
+                        "UPDATE savings_transactions SET sourceTransactionId = ? WHERE id = ?",
+                        arrayOf<Any>(inc.id, match.id)
+                    )
+                    db.execSQL(
+                        "UPDATE transactions SET incomeSavingsMinor = ?, targetSavingsAccountId = ? WHERE id = ?",
+                        arrayOf<Any>(match.amountMinor, match.accountId, inc.id)
+                    )
+                }
+            }
+        }
+    }
 }
