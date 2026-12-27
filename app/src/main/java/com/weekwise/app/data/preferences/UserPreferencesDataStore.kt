@@ -213,6 +213,35 @@ class UserPreferencesDataStore @Inject constructor(
         }
     }
 
+    suspend fun restoreFromBackup(
+        userName: String,
+        currencyCode: String,
+        themeMode: ThemeMode,
+        themePalette: AppThemePalette,
+        useAmoledBlack: Boolean,
+        cornerStyle: CornerStyle,
+        fontStyle: FontStyle,
+        cycleStartDay: DayOfWeek,
+        defaultCycleDurationDays: Int,
+        defaultWeeklyIncomeMinor: Long,
+        defaultSavingsMinor: Long
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.USER_NAME] = userName.trim()
+            prefs[Keys.CURRENCY_CODE] = currencyCode
+            prefs[Keys.THEME_MODE] = themeMode.name
+            prefs[Keys.THEME_PALETTE] = themePalette.name
+            prefs[Keys.USE_AMOLED_BLACK] = useAmoledBlack
+            prefs[Keys.CORNER_STYLE] = cornerStyle.name
+            prefs[Keys.FONT_STYLE] = fontStyle.name
+            prefs[Keys.CYCLE_START_DAY] = cycleStartDay.name
+            prefs[Keys.CYCLE_DURATION_DAYS] = defaultCycleDurationDays.coerceIn(1, 31)
+            prefs[Keys.DEFAULT_WEEKLY_INCOME] = defaultWeeklyIncomeMinor.coerceAtLeast(0L)
+            prefs[Keys.DEFAULT_SAVINGS] = defaultSavingsMinor.coerceAtLeast(0L)
+            prefs[Keys.ONBOARDING_COMPLETED] = true
+        }
+    }
+
     suspend fun clearAll() {
         context.dataStore.edit { it.clear() }
     }

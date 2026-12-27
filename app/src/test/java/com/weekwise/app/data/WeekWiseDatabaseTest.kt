@@ -9,6 +9,8 @@ import com.weekwise.app.data.entity.CycleStatus
 import com.weekwise.app.data.entity.IncomeAllocation
 import com.weekwise.app.data.entity.SavingsTransactionType
 import com.weekwise.app.data.entity.TransactionType
+import com.weekwise.app.data.notifications.ReminderScheduler
+import com.weekwise.app.data.preferences.CustomBackgroundStorage
 import com.weekwise.app.data.preferences.UserPreferencesDataStore
 import com.weekwise.app.data.repository.BackupRepository
 import com.weekwise.app.data.repository.BudgetRepository
@@ -52,6 +54,7 @@ class WeekWiseDatabaseTest {
         transactionRepository = TransactionRepository(db.transactionDao())
         savingsRepository = SavingsRepository(db, db.savingsDao(), db.transactionDao())
         categoryRepository = CategoryRepository(db.categoryDao(), db.incomeSourceDao())
+        val prefsDataStore = UserPreferencesDataStore(context)
         backupRepository = BackupRepository(
             db,
             db.budgetCycleDao(),
@@ -59,7 +62,9 @@ class WeekWiseDatabaseTest {
             db.categoryDao(),
             db.savingsDao(),
             db.incomeSourceDao(),
-            UserPreferencesDataStore(context)
+            prefsDataStore,
+            CustomBackgroundStorage(context),
+            ReminderScheduler(context)
         )
         recordExpenseUseCase = RecordExpenseUseCase(db.budgetCycleDao(), db.transactionDao())
         recordIncomeUseCase = RecordIncomeUseCase(db, db.budgetCycleDao(), db.transactionDao(), db.savingsDao())
@@ -1140,5 +1145,70 @@ class WeekWiseDatabaseTest {
 
         assertThat(savingsRepository.deleteGoal(secondGoalId).isFailure).isTrue()
         assertThat(db.savingsDao().getAccountById(secondGoalId)).isNotNull()
+    }
+
+    @Test
+    fun `resetAllData does not duplicate default categories across repeated resets`() = runTest {
+        seedDefaults()
+        val expectedCount = (DatabaseSeeder.defaultExpenseCategories + DatabaseSeeder.defaultIncomeCategories).size
+        assertThat(db.categoryDao().getAll()).hasSize(expectedCount)
+
+        backupRepository.resetAllData()
+        assertThat(db.categoryDao().getAll()).hasSize(expectedCount)
+
+        backupRepository.resetAllData()
+        assertThat(db.categoryDao().getAll()).hasSize(expectedCount)
+    }
+
+    @Test
+    fun `exportJson and restoreFromJson round-trip preserves data and preferences`() = runTest {
+        seedDefaults()
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefsDataStore = UserPreferencesDataStore(context)
+        prefsDataStore.updateProfile("Tester", "USD")
+        val cycleId = budgetRepository.createInitialCycle(100L, 7, 150_000L, 40_000L)
+        val catId = db.categoryDao().getAll().first().id
+        recordExpenseUseCase.saveExpense(
+            cycleId = cycleId,
+            amountMinor = 12_500L,
+            categoryId = catId,
+            title = "Lunch",
+            description = "",
+            dateEpochDay = 101L,
+            paymentMethod = "Card",
+            notes = ""
+        )
+
+        val json = backupRepository.exportJson()
+        backupRepository.resetAllData()
+        assertThat(budgetRepository.getActiveCycle()).isNull()
+
+        val restoreResult = backupRepository.restoreFromJson(json)
+        assertThat(restoreResult.isSuccess).isTrue()
+        assertThat(budgetRepository.getActiveCycle()?.totalIncomeMinor).isEqualTo(150_000L)
+        assertThat(db.transactionDao().getAllRaw()).hasSize(1)
+        val restoredPrefs = prefsDataStore.preferences.first()
+        assertThat(restoredPrefs.currencyCode).isEqualTo("USD")
+        assertThat(restoredPrefs.onboardingCompleted).isTrue()
+    }
+
+    @Test
+    fun `restoreFromJson fails safely on invalid enum without wiping existing data`() = runTest {
+        seedDefaults()
+        budgetRepository.createInitialCycle(100L, 7, 120_000L, 20_000L)
+        val badJson = """
+            {
+              "budgetCycles": [{
+                "id": 1, "startDateEpochDay": 100, "endDateEpochDay": 106,
+                "totalIncomeMinor": 1000, "savingsAllocationMinor": 100,
+                "initialSpendingBudgetMinor": 900, "status": "BOGUS", "createdAtEpochMs": 1
+              }],
+              "transactions": [], "savingsAccounts": [], "savingsTransactions": []
+            }
+        """.trimIndent()
+
+        val result = backupRepository.restoreFromJson(badJson)
+        assertThat(result.isFailure).isTrue()
+        assertThat(budgetRepository.getActiveCycle()?.totalIncomeMinor).isEqualTo(120_000L)
     }
 }

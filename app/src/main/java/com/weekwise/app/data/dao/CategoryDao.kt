@@ -33,6 +33,9 @@ interface CategoryDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(categories: List<CategoryEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAllReplace(categories: List<CategoryEntity>)
+
     @Update
     suspend fun update(category: CategoryEntity)
 
@@ -44,4 +47,7 @@ interface CategoryDao {
 
     @Query("DELETE FROM categories WHERE isCustom = 1")
     suspend fun deleteCustomCategories()
+
+    @Query("DELETE FROM categories")
+    suspend fun deleteAll()
 }

@@ -58,6 +58,9 @@ interface SavingsDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAccount(account: SavingsAccountEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAccounts(accounts: List<SavingsAccountEntity>)
+
     @Update
     suspend fun updateAccount(account: SavingsAccountEntity)
 
@@ -109,6 +112,9 @@ interface SavingsDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransaction(tx: SavingsTransactionEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTransactions(transactions: List<SavingsTransactionEntity>)
 
     @Update
     suspend fun updateTransaction(tx: SavingsTransactionEntity)
