@@ -91,11 +91,12 @@ fun WeekWiseNavHost() {
 
     Scaffold(
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (showBottomBar) {
                 Column {
-                    HorizontalDivider(thickness = 0.5.dp, color = extra.cardBorder)
+                    HorizontalDivider(thickness = 0.5.dp, color = extra.cardBorder.copy(alpha = 0.5f))
                     NavigationBar(
                         containerColor = if (hasCustomBackground) {
                             MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)

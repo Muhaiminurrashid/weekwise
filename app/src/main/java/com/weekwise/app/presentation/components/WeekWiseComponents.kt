@@ -63,7 +63,10 @@ import com.weekwise.app.domain.model.BudgetHealth
 import com.weekwise.app.domain.model.CycleMetrics
 import com.weekwise.app.domain.model.DailySpendingPoint
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.LocalHasCustomBackground
+import com.weekwise.app.presentation.theme.cardBorderColor
 import com.weekwise.app.presentation.theme.cardContainerColor
+import com.weekwise.app.presentation.theme.weekWiseCardColors
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.math.max
@@ -132,10 +135,12 @@ fun BalanceHeroCard(
     modifier: Modifier = Modifier
 ) {
     val extra = LocalExtraColors.current
+    val hasCustomBg = LocalHasCustomBackground.current
+    val heroAlpha = if (hasCustomBg) 0.92f else 1f
     val gradient = Brush.linearGradient(
         colors = listOf(
-            extra.heroStart,
-            extra.heroEnd
+            extra.heroStart.copy(alpha = heroAlpha),
+            extra.heroEnd.copy(alpha = heroAlpha)
         )
     )
     val rawFraction = (metrics.spentPercentage / 100.0).toFloat().coerceIn(0f, 1f)
@@ -147,16 +152,18 @@ fun BalanceHeroCard(
 
     Card(
         shape = MaterialTheme.shapes.large,
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        border = BorderStroke(0.75.dp, Color.White.copy(alpha = if (hasCustomBg) 0.24f else 0.12f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (hasCustomBg) 0.dp else 2.dp),
         modifier = modifier.fillMaxWidth()
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(gradient)
-                .padding(20.dp)
+                .padding(16.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -165,35 +172,35 @@ fun BalanceHeroCard(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Remaining Budget",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color.White.copy(alpha = 0.78f)
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White.copy(alpha = 0.80f)
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = CurrencyFormatter.format(
                                 metrics.remainingSpendingBudgetMinor,
                                 currencyCode
                             ),
-                            style = MaterialTheme.typography.displaySmall,
+                            style = MaterialTheme.typography.headlineMedium,
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = if (metrics.isCycleEnded) {
                                 "Cycle ended"
                             } else {
-                                "${CurrencyFormatter.format(metrics.recommendedDailyBudgetMinor, currencyCode)}/day • Left today: ${
+                                "${CurrencyFormatter.format(metrics.recommendedDailyBudgetMinor, currencyCode)}/day • Today: ${
                                     CurrencyFormatter.format(metrics.todaySuggestedSpendingMinor, currencyCode)
                                 } • ${metrics.remainingDays}d left"
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.78f)
+                            color = Color.White.copy(alpha = 0.80f)
                         )
                     }
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     HealthBadge(health = metrics.budgetHealth)
                 }
 
@@ -203,7 +210,7 @@ fun BalanceHeroCard(
                     trackColor = Color.White.copy(alpha = 0.22f),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(6.dp)
+                        .height(5.dp)
                         .clip(RoundedCornerShape(50))
                 )
 
@@ -228,19 +235,18 @@ fun BalanceHeroCard(
                             Text(
                                 text = "Savings",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.78f)
+                                color = Color.White.copy(alpha = 0.80f)
                             )
                             Icon(
                                 imageVector = Icons.Rounded.Edit,
                                 contentDescription = "Edit savings",
-                                tint = Color.White.copy(alpha = 0.78f),
+                                tint = Color.White.copy(alpha = 0.80f),
                                 modifier = Modifier.size(11.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = CurrencyFormatter.format(metrics.plannedSavingsMinor, currencyCode),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleSmall,
                             color = Color.White,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -261,12 +267,11 @@ private fun BalanceMetricItem(label: String, value: String) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = 0.78f)
+            color = Color.White.copy(alpha = 0.80f)
         )
-        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleSmall,
             color = Color.White,
             fontWeight = FontWeight.SemiBold
         )
@@ -284,14 +289,14 @@ fun WeeklySpendingBarChart(
     val today = DateUtils.todayEpochDay()
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-        border = BorderStroke(0.5.dp, extra.cardBorder),
+        colors = weekWiseCardColors(),
+        border = BorderStroke(0.75.dp, cardBorderColor()),
         shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -387,18 +392,19 @@ fun TransactionRow(
     Surface(
         onClick = onClick,
         color = cardContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(0.5.dp, extra.cardBorder),
+        border = BorderStroke(0.75.dp, cardBorderColor()),
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .background(catColor.copy(alpha = 0.14f))
             ) {
@@ -406,10 +412,10 @@ fun TransactionRow(
                     imageVector = CategoryIconMapper.iconFor(cat.iconKey),
                     contentDescription = cat.name,
                     tint = catColor,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = tx.title.ifBlank { cat.name },
@@ -463,23 +469,23 @@ fun EmptyStateView(
         verticalArrangement = Arrangement.Center,
         modifier = modifier
             .fillMaxWidth()
-            .padding(32.dp)
+            .padding(20.dp)
     ) {
         Surface(
             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
             shape = CircleShape,
-            modifier = Modifier.size(64.dp)
+            modifier = Modifier.size(48.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             }
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,

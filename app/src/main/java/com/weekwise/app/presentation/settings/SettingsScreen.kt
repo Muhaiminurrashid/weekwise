@@ -64,8 +64,9 @@ import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.presentation.components.AmountInputField
 import com.weekwise.app.presentation.components.ConfirmDialog
 import com.weekwise.app.presentation.theme.LocalExtraColors
-import com.weekwise.app.presentation.theme.cardContainerColor
+import com.weekwise.app.presentation.theme.cardBorderColor
 import com.weekwise.app.presentation.theme.screenContainerColor
+import com.weekwise.app.presentation.theme.weekWiseCardColors
 import java.time.DayOfWeek
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -258,16 +259,16 @@ fun SettingsScreen(
         }
     ) { padding ->
         LazyColumn(
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-                    border = BorderStroke(0.5.dp, extra.cardBorder),
+                    colors = weekWiseCardColors(),
+                    border = BorderStroke(0.75.dp, cardBorderColor()),
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Column {
@@ -309,8 +310,8 @@ fun SettingsScreen(
 
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-                    border = BorderStroke(0.5.dp, extra.cardBorder),
+                    colors = weekWiseCardColors(),
+                    border = BorderStroke(0.75.dp, cardBorderColor()),
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -385,8 +386,8 @@ fun SettingsScreen(
 
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-                    border = BorderStroke(0.5.dp, extra.cardBorder),
+                    colors = weekWiseCardColors(),
+                    border = BorderStroke(0.75.dp, cardBorderColor()),
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Column {

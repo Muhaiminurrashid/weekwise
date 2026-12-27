@@ -61,7 +61,10 @@ import com.weekwise.app.presentation.components.AmountInputField
 import com.weekwise.app.presentation.components.CategoryIconMapper
 import com.weekwise.app.presentation.components.EmptyStateView
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.LocalHasCustomBackground
+import com.weekwise.app.presentation.theme.cardBorderColor
 import com.weekwise.app.presentation.theme.cardContainerColor
+import com.weekwise.app.presentation.theme.weekWiseCardColors
 import com.weekwise.app.presentation.theme.screenContainerColor
 import kotlin.math.roundToInt
 
@@ -110,16 +113,20 @@ fun SavingsDashboardScreen(
         }
     ) { padding ->
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 72.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
             item {
+                val hasCustomBg = LocalHasCustomBackground.current
+                val heroAlpha = if (hasCustomBg) 0.92f else 1f
                 Card(
                     shape = MaterialTheme.shapes.large,
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                    border = BorderStroke(0.75.dp, Color.White.copy(alpha = if (hasCustomBg) 0.24f else 0.12f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (hasCustomBg) 0.dp else 2.dp)
                 ) {
                     Box(
                         modifier = Modifier
@@ -127,22 +134,22 @@ fun SavingsDashboardScreen(
                             .background(
                                 Brush.linearGradient(
                                     colors = listOf(
-                                        extra.heroStart,
-                                        extra.heroEnd
+                                        extra.heroStart.copy(alpha = heroAlpha),
+                                        extra.heroEnd.copy(alpha = heroAlpha)
                                     )
                                 )
                             )
-                            .padding(22.dp)
+                            .padding(16.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
                                 text = "Total Accumulated Savings",
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = Color.White.copy(alpha = 0.85f)
                             )
                             Text(
                                 text = CurrencyFormatter.format(state.totalSavingsMinor, state.currencyCode),
-                                style = MaterialTheme.typography.displaySmall,
+                                style = MaterialTheme.typography.headlineMedium,
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold
                             )
@@ -252,14 +259,14 @@ private fun SavingsGoalCard(
 
     Card(
         onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-        border = BorderStroke(0.5.dp, extra.cardBorder),
+        colors = weekWiseCardColors(),
+        border = BorderStroke(0.75.dp, cardBorderColor()),
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -333,8 +340,9 @@ fun SavingsTransactionRow(
     val isWithdrawal = tx.type == SavingsTransactionType.WITHDRAWAL
     Surface(
         color = cardContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(0.5.dp, extra.cardBorder),
+        border = BorderStroke(0.75.dp, cardBorderColor()),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
