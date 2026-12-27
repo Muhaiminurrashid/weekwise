@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,15 +19,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -36,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -62,11 +62,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.presentation.components.AmountInputField
+import com.weekwise.app.presentation.components.BentoCard
+import com.weekwise.app.presentation.components.BentoEyebrow
 import com.weekwise.app.presentation.components.ConfirmDialog
+import com.weekwise.app.presentation.components.SquircleIconBadge
 import com.weekwise.app.presentation.theme.LocalExtraColors
 import com.weekwise.app.presentation.theme.cardBorderColor
+import com.weekwise.app.presentation.theme.hairlineDividerColor
 import com.weekwise.app.presentation.theme.screenContainerColor
-import com.weekwise.app.presentation.theme.weekWiseCardColors
 import java.time.DayOfWeek
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -112,7 +115,8 @@ fun SettingsScreen(
         var currency by remember { mutableStateOf(prefs.currencyCode) }
         AlertDialog(
             onDismissRequest = { showProfileDialog = false },
-            title = { Text("Profile & Currency") },
+            shape = MaterialTheme.shapes.extraLarge,
+            title = { Text("Profile & Currency", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
@@ -120,6 +124,8 @@ fun SettingsScreen(
                         onValueChange = { name = it },
                         label = { Text("Preferred Name") },
                         singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = cardBorderColor()),
                         modifier = Modifier.fillMaxWidth()
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -137,7 +143,7 @@ fun SettingsScreen(
                 TextButton(onClick = {
                     viewModel.updateProfile(name, currency)
                     showProfileDialog = false
-                }) { Text("Save") }
+                }) { Text("Save", fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
                 TextButton(onClick = { showProfileDialog = false }) { Text("Cancel") }
@@ -152,7 +158,8 @@ fun SettingsScreen(
         var durationText by remember { mutableStateOf(prefs.defaultCycleDurationDays.toString()) }
         AlertDialog(
             onDismissRequest = { showBudgetDefaultsDialog = false },
-            title = { Text("Default Weekly Budget") },
+            shape = MaterialTheme.shapes.extraLarge,
+            title = { Text("Default Weekly Budget", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     AmountInputField(
@@ -173,6 +180,8 @@ fun SettingsScreen(
                         label = { Text("Default Cycle Duration (days)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = MaterialTheme.shapes.medium,
+                        colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = cardBorderColor()),
                         modifier = Modifier.fillMaxWidth()
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -191,7 +200,7 @@ fun SettingsScreen(
                     val days = durationText.toIntOrNull() ?: prefs.defaultCycleDurationDays
                     viewModel.updateBudgetDefaults(income, savings, startDay, days)
                     showBudgetDefaultsDialog = false
-                }) { Text("Save") }
+                }) { Text("Save", fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
                 TextButton(onClick = { showBudgetDefaultsDialog = false }) { Text("Cancel") }
@@ -203,7 +212,8 @@ fun SettingsScreen(
         var jsonInput by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showRestoreDialog = false },
-            title = { Text("Restore Backup (JSON)") },
+            shape = MaterialTheme.shapes.extraLarge,
+            title = { Text("Restore Backup (JSON)", style = MaterialTheme.typography.titleLarge) },
             text = {
                 OutlinedTextField(
                     value = jsonInput,
@@ -211,6 +221,8 @@ fun SettingsScreen(
                     label = { Text("Paste exported WeekWise JSON") },
                     minLines = 4,
                     maxLines = 8,
+                    shape = MaterialTheme.shapes.medium,
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = cardBorderColor()),
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -218,7 +230,7 @@ fun SettingsScreen(
                 TextButton(onClick = {
                     viewModel.restoreBackup(jsonInput)
                     showRestoreDialog = false
-                }) { Text("Restore") }
+                }) { Text("Restore", fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
                 TextButton(onClick = { showRestoreDialog = false }) { Text("Cancel") }
@@ -249,7 +261,13 @@ fun SettingsScreen(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = containerColor
                 ),
-                title = { Text("Settings", fontWeight = FontWeight.Bold) },
+                title = {
+                    Text(
+                        text = "Settings",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -259,33 +277,46 @@ fun SettingsScreen(
         }
     ) { padding ->
         LazyColumn(
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
             item {
-                Card(
-                    colors = weekWiseCardColors(),
-                    border = BorderStroke(0.75.dp, cardBorderColor()),
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Column {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BentoEyebrow(
+                        text = "Preferences",
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                    BentoCard(
+                        contentPadding = PaddingValues(vertical = 4.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         SettingsActionRow(
                             title = "Profile & Currency",
-                            subtitle = "${prefs.userName.ifBlank { "Guest" }} • ${prefs.currencyCode}",
+                            subtitle = "${prefs.userName.ifBlank { "Guest" }} · ${prefs.currencyCode}",
+                            icon = Icons.Rounded.Person,
                             onClick = { showProfileDialog = true }
                         )
-                        HorizontalDivider(color = extra.cardBorder)
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = hairlineDividerColor(),
+                            modifier = Modifier.padding(horizontal = 14.dp)
+                        )
                         SettingsActionRow(
                             title = "Weekly Budget Defaults",
-                            subtitle = "Starts ${DateUtils.dayOfWeekDisplayName(prefs.cycleStartDay)} • ${
+                            subtitle = "Starts ${DateUtils.dayOfWeekDisplayName(prefs.cycleStartDay)} · ${
                                 CurrencyFormatter.format(prefs.defaultWeeklyIncomeMinor, prefs.currencyCode)
                             }",
+                            icon = Icons.Rounded.AccountBalanceWallet,
                             onClick = { showBudgetDefaultsDialog = true }
                         )
-                        HorizontalDivider(color = extra.cardBorder)
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = hairlineDividerColor(),
+                            modifier = Modifier.padding(horizontal = 14.dp)
+                        )
                         SettingsActionRow(
                             title = "Appearance & Theme",
                             subtitle = buildString {
@@ -297,10 +328,14 @@ fun SettingsScreen(
                             icon = Icons.Rounded.Palette,
                             onClick = onOpenThemeSelection
                         )
-                        HorizontalDivider(color = extra.cardBorder)
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = hairlineDividerColor(),
+                            modifier = Modifier.padding(horizontal = 14.dp)
+                        )
                         SettingsActionRow(
-                            title = "Manage Categories & Sources",
-                            subtitle = "Add or remove custom categories",
+                            title = "Categories & Sources",
+                            subtitle = "Manage expense categories and income sources",
                             icon = Icons.Rounded.Category,
                             onClick = onOpenCategories
                         )
@@ -309,70 +344,67 @@ fun SettingsScreen(
             }
 
             item {
-                Card(
-                    colors = weekWiseCardColors(),
-                    border = BorderStroke(0.75.dp, cardBorderColor()),
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Notifications", style = MaterialTheme.typography.titleMedium)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Enable Local Reminders", style = MaterialTheme.typography.bodyMedium)
-                            Switch(
-                                checked = prefs.notificationsEnabled,
-                                onCheckedChange = { enabled ->
-                                    if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    } else {
-                                        viewModel.updateNotifications(
-                                            enabled = enabled,
-                                            daily = prefs.dailyReminderEnabled,
-                                            warning = prefs.spendingWarningEnabled,
-                                            weekly = prefs.weeklyReportEnabled
-                                        )
-                                    }
-                                }
-                            )
-                        }
-                        if (prefs.notificationsEnabled) {
-                            HorizontalDivider(color = extra.cardBorder)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BentoEyebrow(
+                        text = "Notifications",
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                    BentoCard(
+                        contentPadding = PaddingValues(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Daily Check-in Reminder", style = MaterialTheme.typography.bodySmall)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Local Reminders",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = "Stay on top of daily check-ins & alerts",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Switch(
+                                    checked = prefs.notificationsEnabled,
+                                    onCheckedChange = { enabled ->
+                                        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            viewModel.updateNotifications(
+                                                enabled = enabled,
+                                                daily = prefs.dailyReminderEnabled,
+                                                warning = prefs.spendingWarningEnabled,
+                                                weekly = prefs.weeklyReportEnabled
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                            if (prefs.notificationsEnabled) {
+                                HorizontalDivider(thickness = 0.5.dp, color = hairlineDividerColor())
+                                ToggleRow(
+                                    label = "Daily Check-in Reminder",
                                     checked = prefs.dailyReminderEnabled,
                                     onCheckedChange = { daily ->
                                         viewModel.updateNotifications(true, daily, prefs.spendingWarningEnabled, prefs.weeklyReportEnabled)
                                     }
                                 )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("Overspending Alerts", style = MaterialTheme.typography.bodySmall)
-                                Switch(
+                                ToggleRow(
+                                    label = "Overspending Alerts",
                                     checked = prefs.spendingWarningEnabled,
                                     onCheckedChange = { warning ->
                                         viewModel.updateNotifications(true, prefs.dailyReminderEnabled, warning, prefs.weeklyReportEnabled)
                                     }
                                 )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("Weekly Report Summary", style = MaterialTheme.typography.bodySmall)
-                                Switch(
+                                ToggleRow(
+                                    label = "Weekly Report Summary",
                                     checked = prefs.weeklyReportEnabled,
                                     onCheckedChange = { weekly ->
                                         viewModel.updateNotifications(true, prefs.dailyReminderEnabled, prefs.spendingWarningEnabled, weekly)
@@ -385,12 +417,15 @@ fun SettingsScreen(
             }
 
             item {
-                Card(
-                    colors = weekWiseCardColors(),
-                    border = BorderStroke(0.75.dp, cardBorderColor()),
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Column {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BentoEyebrow(
+                        text = "Data & Backup",
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                    BentoCard(
+                        contentPadding = PaddingValues(vertical = 4.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         SettingsActionRow(
                             title = "Export Data Backup",
                             subtitle = "Share your local data as JSON",
@@ -406,14 +441,22 @@ fun SettingsScreen(
                                 }
                             }
                         )
-                        HorizontalDivider(color = extra.cardBorder)
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = hairlineDividerColor(),
+                            modifier = Modifier.padding(horizontal = 14.dp)
+                        )
                         SettingsActionRow(
                             title = "Restore Data Backup",
                             subtitle = "Import from JSON backup",
                             icon = Icons.Rounded.Restore,
                             onClick = { showRestoreDialog = true }
                         )
-                        HorizontalDivider(color = extra.cardBorder)
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = hairlineDividerColor(),
+                            modifier = Modifier.padding(horizontal = 14.dp)
+                        )
                         SettingsActionRow(
                             title = "Reset Application Data",
                             subtitle = "Erase all local records and start fresh",
@@ -429,29 +472,46 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun ToggleRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = label, style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
 private fun SettingsActionRow(
     title: String,
     subtitle: String,
-    icon: ImageVector? = null,
+    icon: ImageVector,
     isDestructive: Boolean = false,
     onClick: () -> Unit
 ) {
     val extra = LocalExtraColors.current
+    val tint = if (isDestructive) extra.danger else MaterialTheme.colorScheme.primary
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (isDestructive) extra.danger else MaterialTheme.colorScheme.primary
-            )
-        }
+        SquircleIconBadge(
+            icon = icon,
+            tint = tint,
+            size = 38.dp,
+            iconSize = 18.dp
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,

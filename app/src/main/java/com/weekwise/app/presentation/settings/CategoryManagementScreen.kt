@@ -1,6 +1,5 @@
 package com.weekwise.app.presentation.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -30,22 +28,23 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import com.weekwise.app.presentation.theme.cardContainerColor
-import com.weekwise.app.presentation.theme.screenContainerColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,15 +55,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.weekwise.app.data.entity.CategoryEntity
 import com.weekwise.app.data.entity.IncomeSourceEntity
 import com.weekwise.app.data.entity.TransactionType
+import com.weekwise.app.presentation.components.BentoCard
 import com.weekwise.app.presentation.components.CategoryIconMapper
 import com.weekwise.app.presentation.components.ConfirmDialog
+import com.weekwise.app.presentation.components.SquircleIconBadge
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.cardBorderColor
+import com.weekwise.app.presentation.theme.hairlineDividerColor
+import com.weekwise.app.presentation.theme.screenContainerColor
 
 private val categoryColorOptions = listOf(
     "#2563EB",
@@ -177,7 +182,8 @@ fun CategoryManagementScreen(
         var sourceError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showAddSourceDialog = false },
-            title = { Text("New Income Source") },
+            shape = MaterialTheme.shapes.extraLarge,
+            title = { Text("New Income Source", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -188,6 +194,8 @@ fun CategoryManagementScreen(
                         },
                         label = { Text("Source Name (e.g. Allowance, Bonus)") },
                         singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = cardBorderColor()),
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (sourceError != null) {
@@ -209,7 +217,7 @@ fun CategoryManagementScreen(
                         )
                     },
                     enabled = sourceName.isNotBlank()
-                ) { Text("Add") }
+                ) { Text("Add", fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
                 TextButton(onClick = { showAddSourceDialog = false }) { Text("Cancel") }
@@ -224,7 +232,13 @@ fun CategoryManagementScreen(
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
-                title = { Text("Categories & Sources") },
+                title = {
+                    Text(
+                        text = "Categories & Sources",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -237,7 +251,14 @@ fun CategoryManagementScreen(
                 onClick = {
                     if (selectedTab == 0) showAddCategoryDialog = true
                     else showAddSourceDialog = true
-                }
+                },
+                shape = MaterialTheme.shapes.large,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                elevation = FloatingActionButtonDefaults.elevation(
+                    defaultElevation = 1.dp,
+                    pressedElevation = 2.dp
+                )
             ) {
                 Icon(
                     Icons.Rounded.Add,
@@ -251,97 +272,130 @@ fun CategoryManagementScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            TabRow(selectedTabIndex = selectedTab) {
-                Tab(
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                SegmentedButton(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text("Categories") }
-                )
-                Tab(
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+                ) {
+                    Text("Categories")
+                }
+                SegmentedButton(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    text = { Text("Income Sources") }
-                )
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
+                ) {
+                    Text("Income Sources")
+                }
             }
 
-            if (selectedTab == 0) {
-                LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(categories, key = { it.id }) { cat ->
-                        Surface(
-                            color = cardContainerColor(),
-                            shape = MaterialTheme.shapes.small,
-                            border = BorderStroke(1.dp, extra.cardBorder),
+            LazyColumn(
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 84.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                if (selectedTab == 0) {
+                    item {
+                        BentoCard(
+                            contentPadding = PaddingValues(vertical = 4.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = CategoryIconMapper.iconFor(cat.iconKey),
-                                    contentDescription = cat.name,
-                                    tint = CategoryIconMapper.colorFor(cat.colorHex, MaterialTheme.colorScheme.primary)
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = cat.name, style = MaterialTheme.typography.titleSmall)
-                                    Text(
-                                        text = "${cat.type.name.lowercase().replaceFirstChar { it.uppercase() }} • ${if (cat.isCustom) "Custom" else "Default"}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                            categories.forEachIndexed { idx, cat ->
+                                val tint = CategoryIconMapper.colorFor(cat.colorHex, MaterialTheme.colorScheme.primary)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    SquircleIconBadge(
+                                        icon = CategoryIconMapper.iconFor(cat.iconKey),
+                                        tint = tint,
+                                        size = 38.dp,
+                                        iconSize = 18.dp,
+                                        contentDescription = cat.name
                                     )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = cat.name,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = "${cat.type.name.lowercase().replaceFirstChar { it.uppercase() }} · ${if (cat.isCustom) "Custom" else "Default"}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (cat.isCustom) {
+                                        IconButton(onClick = { editingCategory = cat }) {
+                                            Icon(Icons.Rounded.Edit, contentDescription = "Edit")
+                                        }
+                                        IconButton(onClick = { deletingCategory = cat }) {
+                                            Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = extra.danger)
+                                        }
+                                    }
                                 }
-                                if (cat.isCustom) {
-                                    IconButton(onClick = { editingCategory = cat }) {
-                                        Icon(Icons.Rounded.Edit, contentDescription = "Edit")
-                                    }
-                                    IconButton(onClick = { deletingCategory = cat }) {
-                                        Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = extra.danger)
-                                    }
+                                if (idx < categories.lastIndex) {
+                                    HorizontalDivider(
+                                        thickness = 0.5.dp,
+                                        color = hairlineDividerColor(),
+                                        modifier = Modifier.padding(horizontal = 14.dp)
+                                    )
                                 }
                             }
                         }
                     }
-                }
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(incomeSources, key = { it.id }) { source ->
-                        Surface(
-                            color = cardContainerColor(),
-                            shape = MaterialTheme.shapes.small,
-                            border = BorderStroke(1.dp, extra.cardBorder),
+                } else {
+                    item {
+                        BentoCard(
+                            contentPadding = PaddingValues(vertical = 4.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Payments,
-                                    contentDescription = source.name,
-                                    tint = extra.success
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = source.name, style = MaterialTheme.typography.titleSmall)
-                                    Text(
-                                        text = if (source.isDefault) "Default" else "Custom",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                            incomeSources.forEachIndexed { idx, source ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    SquircleIconBadge(
+                                        icon = Icons.Rounded.Payments,
+                                        tint = extra.success,
+                                        size = 38.dp,
+                                        iconSize = 18.dp,
+                                        contentDescription = source.name
                                     )
-                                }
-                                if (!source.isDefault) {
-                                    IconButton(onClick = { deletingSource = source }) {
-                                        Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = extra.danger)
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = source.name,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = if (source.isDefault) "Default" else "Custom",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
+                                    if (!source.isDefault) {
+                                        IconButton(onClick = { deletingSource = source }) {
+                                            Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = extra.danger)
+                                        }
+                                    }
+                                }
+                                if (idx < incomeSources.lastIndex) {
+                                    HorizontalDivider(
+                                        thickness = 0.5.dp,
+                                        color = hairlineDividerColor(),
+                                        modifier = Modifier.padding(horizontal = 14.dp)
+                                    )
                                 }
                             }
                         }
@@ -375,7 +429,13 @@ private fun CategoryFormDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initialCategory == null) "New Custom Category" else "Edit Category") },
+        shape = MaterialTheme.shapes.extraLarge,
+        title = {
+            Text(
+                text = if (initialCategory == null) "New Custom Category" else "Edit Category",
+                style = MaterialTheme.typography.titleLarge
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
@@ -386,6 +446,8 @@ private fun CategoryFormDialog(
                     },
                     label = { Text("Category Name") },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = cardBorderColor()),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -454,7 +516,7 @@ private fun CategoryFormDialog(
                 onClick = { onSave(name, selectedIcon, selectedColor, selectedType) },
                 enabled = name.isNotBlank()
             ) {
-                Text(if (initialCategory == null) "Add" else "Save")
+                Text(if (initialCategory == null) "Add" else "Save", fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {

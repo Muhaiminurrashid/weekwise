@@ -66,9 +66,27 @@ fun screenContainerColor(): Color {
 @Composable
 fun cardContainerColor(): Color {
     return if (LocalHasCustomBackground.current) {
-        MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.86f)
     } else {
         MaterialTheme.colorScheme.surface
+    }
+}
+
+@Composable
+fun bentoMutedSurfaceColor(): Color {
+    return if (LocalHasCustomBackground.current) {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.84f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+}
+
+@Composable
+fun bentoTintedSurfaceColor(base: Color): Color {
+    return if (LocalHasCustomBackground.current) {
+        base.copy(alpha = 0.86f)
+    } else {
+        base
     }
 }
 
@@ -86,8 +104,13 @@ fun cardBorderColor(): Color {
     return if (LocalHasCustomBackground.current) {
         base.copy(alpha = 0.55f)
     } else {
-        base.copy(alpha = 0.75f)
+        base.copy(alpha = 0.72f)
     }
+}
+
+@Composable
+fun hairlineDividerColor(): Color {
+    return LocalExtraColors.current.cardBorder.copy(alpha = 0.6f)
 }
 
 @Composable

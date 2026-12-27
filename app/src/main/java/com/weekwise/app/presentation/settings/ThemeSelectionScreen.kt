@@ -58,15 +58,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import coil.compose.AsyncImage
-import com.weekwise.app.presentation.theme.cardBorderColor
-import com.weekwise.app.presentation.theme.cardContainerColor
-import com.weekwise.app.presentation.theme.screenContainerColor
-import com.weekwise.app.presentation.theme.weekWiseCardColors
-import java.io.File
-import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,9 +68,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -90,14 +82,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import com.weekwise.app.domain.model.AppThemePalette
 import com.weekwise.app.domain.model.CornerStyle
 import com.weekwise.app.domain.model.FontStyle
 import com.weekwise.app.domain.model.ThemeCategory
 import com.weekwise.app.domain.model.ThemeMode
+import com.weekwise.app.presentation.components.BentoCard
+import com.weekwise.app.presentation.components.BentoEyebrow
+import com.weekwise.app.presentation.components.BentoProgressBar
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.cardBorderColor
+import com.weekwise.app.presentation.theme.cardContainerColor
 import com.weekwise.app.presentation.theme.fontFamilyFor
 import com.weekwise.app.presentation.theme.previewColors
+import com.weekwise.app.presentation.theme.screenContainerColor
+import com.weekwise.app.presentation.theme.weekWiseCardColors
+import java.io.File
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -150,7 +152,8 @@ fun ThemeSelectionScreen(
     if (showResetDialog) {
         AlertDialog(
             onDismissRequest = { showResetDialog = false },
-            title = { Text("Reset appearance?") },
+            shape = MaterialTheme.shapes.extraLarge,
+            title = { Text("Reset appearance?", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Text("This will restore Ocean Blue, System brightness, Balanced corners, Modern Sans typography, and remove any custom background.")
             },
@@ -161,7 +164,7 @@ fun ThemeSelectionScreen(
                         viewModel.resetAppearanceDefaults()
                     }
                 ) {
-                    Text("Reset")
+                    Text("Reset", fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -179,7 +182,13 @@ fun ThemeSelectionScreen(
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
-                title = { Text("Appearance & Themes") },
+                title = {
+                    Text(
+                        text = "Appearance",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -203,7 +212,7 @@ fun ThemeSelectionScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
@@ -247,13 +256,13 @@ fun ThemeSelectionScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     pair.forEach { palette ->
                         ThemePaletteCard(
                             palette = palette,
                             selected = prefs.themePalette == palette,
-                            borderColor = extra.cardBorder,
+                            borderColor = cardBorderColor(),
                             onClick = { viewModel.setThemePalette(palette) },
                             modifier = Modifier.weight(1f)
                         )
@@ -286,33 +295,33 @@ fun ThemeSelectionScreen(
                                 title = mode.displayName,
                                 icon = icon,
                                 selected = prefs.themeMode == mode,
-                                borderColor = extra.cardBorder,
+                                borderColor = cardBorderColor(),
                                 onClick = { viewModel.setThemeMode(mode) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
                     }
 
-                    Card(
-                        colors = weekWiseCardColors(),
-                        border = BorderStroke(0.75.dp, cardBorderColor()),
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.alpha(if (isDarkActive) 1f else 0.6f)
+                    BentoCard(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .alpha(if (isDarkActive) 1f else 0.55f)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable(enabled = isDarkActive) {
                                     viewModel.setUseAmoledBlack(!prefs.useAmoledBlack)
-                                }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                },
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                                 Text(
                                     text = "AMOLED Pure Black",
-                                    style = MaterialTheme.typography.titleSmall
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
                                     text = if (isDarkActive) {
@@ -339,7 +348,7 @@ fun ThemeSelectionScreen(
                     backgroundFile = backgroundFile,
                     enabled = prefs.customBackgroundEnabled,
                     dimAlpha = prefs.customBackgroundDimAlpha,
-                    borderColor = extra.cardBorder,
+                    borderColor = cardBorderColor(),
                     onPickBackground = {
                         backgroundPicker.launch(
                             arrayOf("image/png", "image/gif", "image/jpeg", "image/webp")
@@ -355,7 +364,7 @@ fun ThemeSelectionScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionHeader(
                         title = "Corner Roundness",
-                        subtitle = "Customize card and button shapes"
+                        subtitle = "Customize Bento card and button shapes"
                     )
                     Row(
                         modifier = Modifier
@@ -367,7 +376,7 @@ fun ThemeSelectionScreen(
                             CornerStyleCard(
                                 style = style,
                                 selected = prefs.cornerStyle == style,
-                                borderColor = extra.cardBorder,
+                                borderColor = cardBorderColor(),
                                 onClick = { viewModel.setCornerStyle(style) },
                                 modifier = Modifier.weight(1f)
                             )
@@ -392,7 +401,7 @@ fun ThemeSelectionScreen(
                             FontStyleCard(
                                 style = style,
                                 selected = prefs.fontStyle == style,
-                                borderColor = extra.cardBorder,
+                                borderColor = cardBorderColor(),
                                 onClick = { viewModel.setFontStyle(style) },
                                 modifier = Modifier.weight(1f)
                             )
@@ -411,7 +420,11 @@ fun ThemeSelectionScreen(
 @Composable
 private fun SectionHeader(title: String, subtitle: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(text = title, style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
+        )
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodySmall,
@@ -426,29 +439,21 @@ private fun LiveThemePreviewCard(
     modeLabel: String
 ) {
     val extra = LocalExtraColors.current
-    val heroStart by animateColorAsState(targetValue = extra.heroStart, label = "heroStart")
-    val heroEnd by animateColorAsState(targetValue = extra.heroEnd, label = "heroEnd")
+    val heroBg by animateColorAsState(targetValue = extra.heroStart, label = "heroBg")
 
-    Card(
-        colors = weekWiseCardColors(),
-        border = BorderStroke(0.75.dp, cardBorderColor()),
-        shape = MaterialTheme.shapes.large
+    BentoCard(
+        contentPadding = PaddingValues(14.dp),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "LIVE PREVIEW",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                BentoEyebrow(
+                    text = "Live Preview",
+                    dotColor = MaterialTheme.colorScheme.primary
                 )
                 Text(
                     text = "$paletteName · $modeLabel",
@@ -457,69 +462,70 @@ private fun LiveThemePreviewCard(
                 )
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(Brush.linearGradient(listOf(heroStart, heroEnd)))
-                    .padding(16.dp)
+            // Matte Bento Hero Preview
+            Surface(
+                color = heroBg,
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    BentoEyebrow(
                         text = "Remaining Weekly Budget",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.85f)
+                        color = Color.White.copy(alpha = 0.68f)
                     )
                     Text(
                         text = "4,250.00",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = Color.White
+                        style = MaterialTheme.typography.displaySmall,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
                     )
-                    Text(
-                        text = "Recommended daily: 607.14 / day",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.8f)
+                    BentoProgressBar(
+                        progress = 0.42f,
+                        color = Color.White,
+                        trackColor = Color.White.copy(alpha = 0.16f),
+                        height = 5.dp
                     )
                 }
             }
 
+            // Asymmetric Bento Mini Preview Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
-                    color = extra.successContainer,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.weight(1f)
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(0.5.dp, cardBorderColor()),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.weight(1.15f)
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        BentoEyebrow(text = "Daily Pace")
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Saved",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "+1,500",
+                            text = "607.14 / day",
                             style = MaterialTheme.typography.titleSmall,
-                            color = extra.success
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
                 Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.weight(1f)
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f)),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.weight(0.85f)
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        BentoEyebrow(text = "Saved", color = MaterialTheme.colorScheme.secondary)
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Primary Action",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                        )
-                        Text(
-                            text = "Add Expense",
+                            text = "+1,500",
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -540,12 +546,13 @@ private fun ThemePaletteCard(
     Card(
         colors = weekWiseCardColors(),
         border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
+            width = if (selected) 1.75.dp else 0.75.dp,
             color = if (selected) MaterialTheme.colorScheme.primary else borderColor
         ),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = modifier
-            .clip(MaterialTheme.shapes.medium)
+            .clip(MaterialTheme.shapes.large)
             .semantics { this.selected = selected }
             .selectable(
                 selected = selected,
@@ -557,45 +564,49 @@ private fun ThemePaletteCard(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
+            // Minimalist split color swatch (no flashy gradients)
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(preview.primary, preview.heroEnd)
-                        )
-                    )
-                    .padding(horizontal = 10.dp),
-                contentAlignment = Alignment.CenterEnd
+                    .height(38.dp)
+                    .clip(MaterialTheme.shapes.small),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Box(
+                    modifier = Modifier
+                        .weight(1.3f)
+                        .fillMaxSize()
+                        .background(preview.heroEnd)
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                        .background(preview.primary),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(16.dp)
-                            .clip(CircleShape)
-                            .background(preview.secondary)
-                            .border(1.5.dp, Color.White, CircleShape)
-                    )
                     if (selected) {
                         Icon(
                             imageVector = Icons.Rounded.CheckCircle,
                             contentDescription = "Selected",
                             tint = Color.White,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
+                Box(
+                    modifier = Modifier
+                        .weight(0.6f)
+                        .fillMaxSize()
+                        .background(preview.secondary)
+                )
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = palette.displayName,
                     style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -629,12 +640,13 @@ private fun ModeChoiceCard(
             }
         ),
         border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
+            width = if (selected) 1.75.dp else 0.75.dp,
             color = if (selected) MaterialTheme.colorScheme.primary else borderColor
         ),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = modifier
-            .clip(MaterialTheme.shapes.medium)
+            .clip(MaterialTheme.shapes.large)
             .semantics { this.selected = selected }
             .selectable(
                 selected = selected,
@@ -681,10 +693,11 @@ private fun CornerStyleCard(
             }
         ),
         border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
+            width = if (selected) 1.75.dp else 0.75.dp,
             color = if (selected) MaterialTheme.colorScheme.primary else borderColor
         ),
         shape = cardShape,
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = modifier
             .clip(cardShape)
             .semantics { this.selected = selected }
@@ -705,7 +718,7 @@ private fun CornerStyleCard(
                 modifier = Modifier
                     .size(width = 30.dp, height = 20.dp)
                     .border(
-                        width = 2.dp,
+                        width = 1.75.dp,
                         color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         shape = RoundedCornerShape((style.mediumDp / 2).coerceAtLeast(2).dp)
                     )
@@ -738,12 +751,13 @@ private fun FontStyleCard(
             }
         ),
         border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
+            width = if (selected) 1.75.dp else 0.75.dp,
             color = if (selected) MaterialTheme.colorScheme.primary else borderColor
         ),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = modifier
-            .clip(MaterialTheme.shapes.medium)
+            .clip(MaterialTheme.shapes.large)
             .semantics { this.selected = selected }
             .selectable(
                 selected = selected,
@@ -795,15 +809,13 @@ private fun CustomBackgroundCard(
             title = "Custom Background",
             subtitle = "Use a PNG, GIF, JPG, or WebP across the app"
         )
-        Card(
-            colors = weekWiseCardColors(),
-            border = BorderStroke(1.dp, borderColor),
-            shape = MaterialTheme.shapes.medium
+        BentoCard(
+            borderColor = borderColor,
+            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
@@ -827,7 +839,7 @@ private fun CustomBackgroundCard(
                         modifier = Modifier
                             .size(56.dp)
                             .clip(MaterialTheme.shapes.small)
-                            .border(1.dp, borderColor, MaterialTheme.shapes.small)
+                            .border(0.75.dp, borderColor, MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                         contentAlignment = Alignment.Center
                     ) {
@@ -854,7 +866,8 @@ private fun CustomBackgroundCard(
                                 enabled -> "Custom background active"
                                 else -> "Custom background paused"
                             },
-                            style = MaterialTheme.typography.titleSmall
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = if (hasFile) {
@@ -887,6 +900,7 @@ private fun CustomBackgroundCard(
                     if (hasFile) {
                         OutlinedButton(
                             onClick = onPickBackground,
+                            shape = MaterialTheme.shapes.medium,
                             modifier = Modifier.weight(1f)
                         ) {
                             Text("Change PNG / GIF")
@@ -903,6 +917,7 @@ private fun CustomBackgroundCard(
                     } else {
                         Button(
                             onClick = onPickBackground,
+                            shape = MaterialTheme.shapes.medium,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(

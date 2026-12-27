@@ -1,17 +1,17 @@
 package com.weekwise.app.presentation.onboarding
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -19,25 +19,28 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.weekwise.app.core.util.CurrencyFormatter
-import com.weekwise.app.presentation.theme.LocalExtraColors
-import com.weekwise.app.presentation.theme.cardContainerColor
+import com.weekwise.app.presentation.components.BentoCard
+import com.weekwise.app.presentation.components.BentoEyebrow
+import com.weekwise.app.presentation.components.BentoRow
+import com.weekwise.app.presentation.components.SquircleIconBadge
+import com.weekwise.app.presentation.theme.bentoTintedSurfaceColor
+import com.weekwise.app.presentation.theme.cardBorderColor
 import com.weekwise.app.presentation.theme.screenContainerColor
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -47,7 +50,6 @@ fun OnboardingScreen(
     onContinueToBudgetSetup: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val extra = LocalExtraColors.current
 
     Scaffold(
         containerColor = screenContainerColor()
@@ -57,76 +59,116 @@ fun OnboardingScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Welcome to WeekWise",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Manage your money from one payday to the next — allocate savings first and know exactly what you can spend today.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                FeatureHighlightCard(
-                    icon = Icons.Rounded.Savings,
-                    title = "Pay Yourself First",
-                    subtitle = "Lock in your weekly savings goal before you start spending."
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoEyebrow(
+                    text = "WeekWise",
+                    dotColor = MaterialTheme.colorScheme.primary
                 )
-                FeatureHighlightCard(
-                    icon = Icons.Rounded.AutoAwesome,
-                    title = "Smart Daily Budget",
-                    subtitle = "Your daily spending limit recalculates automatically after every expense."
+                Text(
+                    text = "Weekly clarity for every dollar.",
+                    style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontWeight = FontWeight.Bold
                 )
-                FeatureHighlightCard(
-                    icon = Icons.Rounded.CalendarMonth,
-                    title = "Weekly Rollover",
-                    subtitle = "Carry leftover funds forward or sweep them into savings at week's end."
+                Text(
+                    text = "Set aside savings first, then spend with a calm daily pace that adapts after every entry.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            Card(
-                colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-                border = BorderStroke(1.dp, extra.cardBorder),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Text(
-                        text = "Personalize Your Experience",
-                        style = MaterialTheme.typography.titleMedium
+            // Bento Feature Grid (2-column asymmetric top + full-width bottom)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                BentoRow {
+                    BentoFeatureTile(
+                        icon = Icons.Rounded.Savings,
+                        title = "Pay Yourself First",
+                        subtitle = "Lock in weekly savings before spending starts.",
+                        accentTint = MaterialTheme.colorScheme.primary,
+                        containerColor = bentoTintedSurfaceColor(
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+                        ),
+                        modifier = Modifier.weight(1.05f)
                     )
+                    BentoFeatureTile(
+                        icon = Icons.Rounded.AutoAwesome,
+                        title = "Smart Daily Pace",
+                        subtitle = "Daily limit recalculates after each expense.",
+                        accentTint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.weight(0.95f)
+                    )
+                }
+
+                BentoCard(
+                    contentPadding = PaddingValues(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        SquircleIconBadge(
+                            icon = Icons.Rounded.CalendarMonth,
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            size = 42.dp,
+                            iconSize = 20.dp
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Weekly Rollover",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Carry leftover funds into next week or sweep them straight into savings.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            BentoCard(
+                contentPadding = PaddingValues(18.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    BentoEyebrow(text = "Personalize")
                     OutlinedTextField(
                         value = state.name,
                         onValueChange = viewModel::updateName,
                         label = { Text("Preferred Name (optional)") },
                         placeholder = { Text("e.g. Alex") },
                         singleLine = true,
-                        shape = MaterialTheme.shapes.small,
+                        shape = MaterialTheme.shapes.medium,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedBorderColor = cardBorderColor()
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Text(
-                        text = "Select Currency",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        CurrencyFormatter.supportedCurrencies.forEach { currency ->
-                            FilterChip(
-                                selected = state.currencyCode == currency.code,
-                                onClick = { viewModel.updateCurrency(currency.code) },
-                                label = { Text("${currency.symbol} ${currency.code}") }
-                            )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Currency",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            CurrencyFormatter.supportedCurrencies.forEach { currency ->
+                                FilterChip(
+                                    selected = state.currencyCode == currency.code,
+                                    onClick = { viewModel.updateCurrency(currency.code) },
+                                    label = { Text("${currency.symbol} ${currency.code}") }
+                                )
+                            }
                         }
                     }
                 }
@@ -136,14 +178,15 @@ fun OnboardingScreen(
 
             Button(
                 onClick = onContinueToBudgetSetup,
-                shape = MaterialTheme.shapes.medium,
+                shape = MaterialTheme.shapes.large,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
             ) {
                 Text(
                     text = "Set Up My First Week",
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
@@ -151,32 +194,36 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun FeatureHighlightCard(
+private fun BentoFeatureTile(
     icon: ImageVector,
     title: String,
-    subtitle: String
+    subtitle: String,
+    accentTint: Color,
+    modifier: Modifier = Modifier,
+    containerColor: Color = com.weekwise.app.presentation.theme.cardContainerColor()
 ) {
-    val extra = LocalExtraColors.current
-    Card(
-        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-        border = BorderStroke(1.dp, extra.cardBorder),
-        shape = MaterialTheme.shapes.medium
+    BentoCard(
+        containerColor = containerColor,
+        contentPadding = PaddingValues(16.dp),
+        modifier = modifier.fillMaxHeight()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        Column(
+            modifier = Modifier.fillMaxHeight(),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(28.dp)
+            SquircleIconBadge(
+                icon = icon,
+                tint = accentTint,
+                size = 38.dp,
+                iconSize = 19.dp
             )
-            Column {
-                Text(text = title, style = MaterialTheme.typography.titleSmall)
+            Spacer(modifier = Modifier.height(14.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,

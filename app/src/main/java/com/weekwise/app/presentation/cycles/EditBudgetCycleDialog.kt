@@ -111,7 +111,13 @@ fun EditBudgetCycleDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
-        title = { Text("Edit Budget Cycle") },
+        shape = MaterialTheme.shapes.extraLarge,
+        title = {
+            Text(
+                text = "Edit Budget Cycle",
+                style = MaterialTheme.typography.titleLarge
+            )
+        },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -123,7 +129,7 @@ fun EditBudgetCycleDialog(
                 ) {
                     OutlinedButton(
                         onClick = { pickingStartDate = true },
-                        shape = MaterialTheme.shapes.small,
+                        shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -132,7 +138,7 @@ fun EditBudgetCycleDialog(
                     }
                     OutlinedButton(
                         onClick = { pickingEndDate = true },
-                        shape = MaterialTheme.shapes.small,
+                        shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(14.dp))

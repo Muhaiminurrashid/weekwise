@@ -1,35 +1,33 @@
 package com.weekwise.app.presentation.transactions
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import com.weekwise.app.presentation.theme.screenContainerColor
-import com.weekwise.app.presentation.theme.cardContainerColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -45,9 +42,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.data.entity.TransactionType
+import com.weekwise.app.presentation.components.BentoCard
+import com.weekwise.app.presentation.components.BentoEyebrow
+import com.weekwise.app.presentation.components.BentoRow
+import com.weekwise.app.presentation.components.BentoStatTile
 import com.weekwise.app.presentation.components.CategoryIconMapper
 import com.weekwise.app.presentation.components.ConfirmDialog
+import com.weekwise.app.presentation.components.SquircleIconBadge
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.hairlineDividerColor
+import com.weekwise.app.presentation.theme.screenContainerColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,7 +104,13 @@ fun TransactionDetailsScreen(
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
-                title = { Text("Transaction Details") },
+                title = {
+                    Text(
+                        text = "Transaction",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -139,7 +149,11 @@ fun TransactionDetailsScreen(
                     .fillMaxSize()
                     .padding(padding)
             ) {
-                Text("Transaction not found.")
+                Text(
+                    text = "Transaction not found.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         } else {
             val tx = txWithCat.transaction
@@ -151,80 +165,102 @@ fun TransactionDetailsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-                    border = BorderStroke(1.dp, extra.cardBorder),
-                    shape = MaterialTheme.shapes.large,
+                // Hero Receipt Bento Card
+                BentoCard(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    contentPadding = PaddingValues(24.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(60.dp)
-                                .clip(CircleShape)
-                                .background(catColor.copy(alpha = 0.15f))
+                        SquircleIconBadge(
+                            icon = CategoryIconMapper.iconFor(cat.iconKey),
+                            tint = catColor,
+                            size = 56.dp,
+                            iconSize = 26.dp,
+                            contentDescription = cat.name
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Surface(
+                            color = if (isIncome) extra.successContainer else extra.dangerContainer,
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(
+                                0.5.dp,
+                                (if (isIncome) extra.success else extra.danger).copy(alpha = 0.22f)
+                            )
                         ) {
-                            Icon(
-                                imageVector = CategoryIconMapper.iconFor(cat.iconKey),
-                                contentDescription = cat.name,
-                                tint = catColor,
-                                modifier = Modifier.size(30.dp)
+                            Text(
+                                text = if (isIncome) "INCOME" else "EXPENSE",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isIncome) extra.success else extra.danger,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = CurrencyFormatter.format(
-                                tx.amountMinor,
-                                currencyCode,
-                                showPlusSign = isIncome
-                            ),
-                            style = MaterialTheme.typography.displaySmall,
+                            text = if (isIncome) {
+                                CurrencyFormatter.format(tx.amountMinor, currencyCode, showPlusSign = true)
+                            } else {
+                                "-${CurrencyFormatter.format(tx.amountMinor, currencyCode)}"
+                            },
+                            style = MaterialTheme.typography.displayMedium,
                             fontWeight = FontWeight.Bold,
                             color = if (isIncome) extra.success else MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = tx.title.ifBlank { cat.name },
-                            style = MaterialTheme.typography.titleLarge
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-                    border = BorderStroke(1.dp, extra.cardBorder),
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                // 2-Column Metadata Bento Row
+                BentoRow(spacing = 10.dp) {
+                    BentoStatTile(
+                        eyebrow = "Category",
+                        value = cat.name,
+                        accentColor = catColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                    BentoStatTile(
+                        eyebrow = "Date",
+                        value = DateUtils.formatShortDate(tx.transactionDateEpochDay),
+                        sublabel = DateUtils.formatRelativeDate(tx.transactionDateEpochDay),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Additional Metadata Bento Card
+                if (tx.paymentMethod.isNotBlank() || tx.description.isNotBlank() || tx.notes.isNotBlank()) {
+                    BentoCard(
+                        contentPadding = PaddingValues(16.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        DetailRow("Type", if (isIncome) "Income" else "Expense")
-                        HorizontalDivider(color = extra.cardBorder)
-                        DetailRow("Category", cat.name)
-                        HorizontalDivider(color = extra.cardBorder)
-                        DetailRow("Date", DateUtils.formatShortDate(tx.transactionDateEpochDay))
-                        if (tx.paymentMethod.isNotBlank()) {
-                            HorizontalDivider(color = extra.cardBorder)
-                            DetailRow("Payment Method", tx.paymentMethod)
-                        }
-                        if (tx.description.isNotBlank()) {
-                            HorizontalDivider(color = extra.cardBorder)
-                            DetailRow("Description", tx.description)
-                        }
-                        if (tx.notes.isNotBlank()) {
-                            HorizontalDivider(color = extra.cardBorder)
-                            DetailRow("Notes", tx.notes)
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            BentoEyebrow(text = "Details")
+                            if (tx.paymentMethod.isNotBlank()) {
+                                DetailRow("Payment Method", tx.paymentMethod)
+                            }
+                            if (tx.description.isNotBlank()) {
+                                if (tx.paymentMethod.isNotBlank()) {
+                                    HorizontalDivider(thickness = 0.5.dp, color = hairlineDividerColor())
+                                }
+                                DetailRow("Description", tx.description)
+                            }
+                            if (tx.notes.isNotBlank()) {
+                                if (tx.paymentMethod.isNotBlank() || tx.description.isNotBlank()) {
+                                    HorizontalDivider(thickness = 0.5.dp, color = hairlineDividerColor())
+                                }
+                                DetailRow("Notes", tx.notes)
+                            }
                         }
                     }
                 }
