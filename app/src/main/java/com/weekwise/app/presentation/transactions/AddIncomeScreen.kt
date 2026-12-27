@@ -47,6 +47,7 @@ import com.weekwise.app.data.entity.CycleStatus
 import com.weekwise.app.data.entity.IncomeAllocation
 import com.weekwise.app.presentation.components.AmountInputField
 import com.weekwise.app.presentation.components.BentoCard
+import com.weekwise.app.presentation.components.BentoDropdownField
 import com.weekwise.app.presentation.components.BentoEyebrow
 import com.weekwise.app.presentation.components.WeekWiseDatePickerDialog
 import com.weekwise.app.presentation.theme.LocalExtraColors
@@ -139,25 +140,14 @@ fun AddIncomeScreen(
                         currencySymbol = CurrencyFormatter.symbolFor(currencyCode)
                     )
 
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "Income Source",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            sources.forEach { source ->
-                                FilterChip(
-                                    selected = form.selectedSourceName == source.name,
-                                    onClick = { viewModel.updateIncomeSource(source.name) },
-                                    label = { Text(source.name) }
-                                )
-                            }
-                        }
-                    }
+                    val selectedSource = sources.find { it.name == form.selectedSourceName }
+                    BentoDropdownField(
+                        label = "Income Source",
+                        items = sources,
+                        selectedItem = selectedSource,
+                        onItemSelected = { viewModel.updateIncomeSource(it.name) },
+                        itemLabel = { it.name }
+                    )
                 }
             }
 

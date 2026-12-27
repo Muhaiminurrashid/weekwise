@@ -46,6 +46,7 @@ import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.data.entity.CycleStatus
 import com.weekwise.app.presentation.components.AmountInputField
 import com.weekwise.app.presentation.components.BentoCard
+import com.weekwise.app.presentation.components.BentoDropdownField
 import com.weekwise.app.presentation.components.BentoEyebrow
 import com.weekwise.app.presentation.components.CategoryIconMapper
 import com.weekwise.app.presentation.components.ConfirmDialog
@@ -169,25 +170,21 @@ fun AddExpenseScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     BentoEyebrow(text = "Category")
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        categories.forEach { category ->
-                            FilterChip(
-                                selected = form.selectedCategoryId == category.id,
-                                onClick = { viewModel.updateExpenseCategory(category.id) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = CategoryIconMapper.iconFor(category.iconKey),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                label = { Text(category.name) }
+                    val selectedCategory = categories.find { it.id == form.selectedCategoryId }
+                    BentoDropdownField(
+                        label = "Expense Category",
+                        items = categories,
+                        selectedItem = selectedCategory,
+                        onItemSelected = { viewModel.updateExpenseCategory(it.id) },
+                        itemLabel = { it.name },
+                        leadingIcon = { category ->
+                            Icon(
+                                imageVector = CategoryIconMapper.iconFor(category.iconKey),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
-                    }
+                    )
                 }
             }
 
