@@ -39,6 +39,9 @@ interface TransactionDao {
     @Query("SELECT COALESCE(SUM(amountMinor), 0) FROM transactions WHERE budgetCycleId = :cycleId AND type = :type")
     suspend fun sumByCycleAndType(cycleId: Long, type: TransactionType): Long
 
+    @Query("SELECT * FROM transactions WHERE budgetCycleId = :cycleId AND type = :type")
+    suspend fun getByCycleAndType(cycleId: Long, type: TransactionType): List<TransactionEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(transaction: TransactionEntity): Long
 
@@ -47,6 +50,9 @@ interface TransactionDao {
 
     @Delete
     suspend fun delete(transaction: TransactionEntity)
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE targetSavingsAccountId = :accountId")
+    suspend fun countByTargetSavingsAccountId(accountId: Long): Int
 
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteById(id: Long)

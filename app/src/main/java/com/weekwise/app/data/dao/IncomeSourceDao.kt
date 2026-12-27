@@ -13,6 +13,12 @@ interface IncomeSourceDao {
     @Query("SELECT * FROM income_sources ORDER BY isDefault DESC, name ASC")
     fun observeAll(): Flow<List<IncomeSourceEntity>>
 
+    @Query("SELECT * FROM income_sources ORDER BY isDefault DESC, name ASC")
+    suspend fun getAll(): List<IncomeSourceEntity>
+
+    @Query("SELECT * FROM income_sources WHERE LOWER(name) = LOWER(:name) LIMIT 1")
+    suspend fun getByNameIgnoreCase(name: String): IncomeSourceEntity?
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(sources: List<IncomeSourceEntity>)
 
@@ -21,4 +27,7 @@ interface IncomeSourceDao {
 
     @Delete
     suspend fun delete(source: IncomeSourceEntity)
+
+    @Query("DELETE FROM income_sources")
+    suspend fun deleteAll()
 }

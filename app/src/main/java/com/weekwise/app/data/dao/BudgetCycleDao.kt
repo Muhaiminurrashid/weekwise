@@ -38,6 +38,9 @@ interface BudgetCycleDao {
     @Query("UPDATE budget_cycles SET status = 'COMPLETED' WHERE status = 'ACTIVE' AND id != :exceptCycleId")
     suspend fun completeOtherActiveCycles(exceptCycleId: Long)
 
+    @Query("SELECT COUNT(*) FROM budget_cycles WHERE status = 'ACTIVE'")
+    suspend fun countActiveCycles(): Int
+
     @Query("DELETE FROM budget_cycles WHERE id = :cycleId")
     suspend fun deleteById(cycleId: Long)
 

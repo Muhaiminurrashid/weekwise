@@ -68,7 +68,6 @@ fun NewBudgetCycleSetupScreen(
     val extra = LocalExtraColors.current
     var showStartDatePicker by remember { mutableStateOf(false) }
     var customDurationSelected by remember { mutableStateOf(false) }
-    var customDurationText by remember { mutableStateOf(form.durationDays.toString()) }
 
     LaunchedEffect(previousCycleId) {
         viewModel.loadSetup(previousCycleId)
@@ -217,35 +216,41 @@ fun NewBudgetCycleSetupScreen(
                         selected = customDurationSelected || form.durationDays !in listOf(7, 14, 30),
                         onClick = {
                             customDurationSelected = true
-                            customDurationText = form.durationDays.toString()
                         },
                         label = { Text("Custom") }
                     )
                 }
                 if (customDurationSelected || form.durationDays !in listOf(7, 14, 30)) {
+                    val parsedDuration = form.durationText.toIntOrNull()
+                    val isDurationInvalid = parsedDuration == null || parsedDuration !in 1..365
                     OutlinedTextField(
-                        value = customDurationText,
-                        onValueChange = { input ->
-                            val digits = input.filter { it.isDigit() }
-                            customDurationText = digits
-                            digits.toIntOrNull()?.let { viewModel.updateDuration(it) }
-                        },
+                        value = form.durationText,
+                        onValueChange = viewModel::updateDurationText,
                         label = { Text("Custom days (1–365)") },
+                        isError = isDurationInvalid,
+                        supportingText = if (isDurationInvalid) {
+                            { Text("Enter a number from 1 to 365") }
+                        } else null,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         shape = MaterialTheme.shapes.small,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+                val previewDays = form.durationText.toIntOrNull()?.takeIf { it in 1..365 }
                 Text(
-                    text = "Cycle dates: ${
-                        DateUtils.formatDateRange(
-                            form.startDateEpochDay,
-                            form.startDateEpochDay + form.durationDays - 1
-                        )
-                    }",
+                    text = if (previewDays != null) {
+                        "Cycle dates: ${
+                            DateUtils.formatDateRange(
+                                form.startDateEpochDay,
+                                form.startDateEpochDay + previewDays - 1
+                            )
+                        }"
+                    } else {
+                        "Cycle dates: Enter a valid duration (1–365 days)"
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (previewDays != null) MaterialTheme.colorScheme.onSurfaceVariant else extra.danger
                 )
             }
 

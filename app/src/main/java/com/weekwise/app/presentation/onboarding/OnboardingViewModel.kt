@@ -27,6 +27,7 @@ data class OnboardingUiState(
     val cycleStartDay: DayOfWeek = DayOfWeek.SATURDAY,
     val startDateEpochDay: Long = DateUtils.computeCycleStartEpochDay(DayOfWeek.SATURDAY),
     val durationDays: Int = 7,
+    val durationText: String = "7",
     val isSaving: Boolean = false,
     val errorMessage: String? = null
 ) {
@@ -39,8 +40,14 @@ data class OnboardingUiState(
     val spendingBudgetMinor: Long
         get() = FinancialCalculator.calculateInitialSpendingBudget(incomeMinor, savingsMinor)
 
+    val validDurationDays: Int?
+        get() = durationText.toIntOrNull()?.takeIf { it in 1..365 }
+
     val dailyBudgetMinor: Long
-        get() = if (durationDays <= 0) 0L else spendingBudgetMinor / durationDays
+        get() {
+            val days = validDurationDays ?: return 0L
+            return spendingBudgetMinor / days
+        }
 }
 
 @HiltViewModel
@@ -68,10 +75,30 @@ class OnboardingViewModel @Inject constructor(
         )
     }
     fun updateStartDate(epochDay: Long) = _uiState.update { it.copy(startDateEpochDay = epochDay, errorMessage = null) }
-    fun updateDurationDays(days: Int) = _uiState.update { it.copy(durationDays = days.coerceIn(1, 365)) }
+    fun updateDurationDays(days: Int) {
+        val clamped = days.coerceIn(1, 365)
+        _uiState.update { it.copy(durationDays = clamped, durationText = clamped.toString(), errorMessage = null) }
+    }
+
+    fun updateDurationText(input: String) {
+        val digits = input.filter { it.isDigit() }
+        val parsed = digits.toIntOrNull()
+        _uiState.update {
+            it.copy(
+                durationText = digits,
+                durationDays = if (parsed != null && parsed in 1..365) parsed else it.durationDays,
+                errorMessage = null
+            )
+        }
+    }
 
     fun completeSetup(onSuccess: () -> Unit) {
         val state = _uiState.value
+        val parsedDuration = state.durationText.toIntOrNull()
+        if (parsedDuration == null || parsedDuration !in 1..365) {
+            _uiState.update { it.copy(errorMessage = "Cycle duration must be between 1 and 365 days.") }
+            return
+        }
         val incomeMinor = CurrencyFormatter.parseToMinorUnits(state.weeklyIncomeText)
         val savingsMinor = CurrencyFormatter.parseToMinorUnits(state.savingsTargetText) ?: 0L
 
@@ -92,11 +119,11 @@ class OnboardingViewModel @Inject constructor(
                     weeklyIncomeMinor = incomeMinor,
                     savingsMinor = savingsMinor,
                     cycleStartDay = state.cycleStartDay,
-                    durationDays = state.durationDays
+                    durationDays = parsedDuration
                 )
                 budgetRepository.createInitialCycle(
                     startDateEpochDay = state.startDateEpochDay,
-                    durationDays = state.durationDays,
+                    durationDays = parsedDuration,
                     totalIncomeMinor = incomeMinor,
                     savingsAllocationMinor = savingsMinor
                 )

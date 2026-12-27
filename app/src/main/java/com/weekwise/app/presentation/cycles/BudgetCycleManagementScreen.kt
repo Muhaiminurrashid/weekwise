@@ -62,6 +62,7 @@ fun BudgetCycleManagementScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isEditing by viewModel.isEditingCycle.collectAsStateWithLifecycle()
     val editError by viewModel.editCycleError.collectAsStateWithLifecycle()
+    val deleteError by viewModel.deleteCycleError.collectAsStateWithLifecycle()
     val extra = LocalExtraColors.current
 
     var editingCycle by remember { mutableStateOf<BudgetCycleEntity?>(null) }
@@ -73,6 +74,7 @@ fun BudgetCycleManagementScreen(
             currencyCode = state.currencyCode,
             isSaving = isEditing,
             serverError = editError,
+            onClearServerError = viewModel::clearEditCycleError,
             onDismiss = {
                 viewModel.clearEditCycleError()
                 editingCycle = null
@@ -95,7 +97,7 @@ fun BudgetCycleManagementScreen(
     deletingCycle?.let { cycle ->
         ConfirmDialog(
             title = "Delete Budget Cycle",
-            message = "Delete ${DateUtils.formatDateRange(cycle.startDateEpochDay, cycle.endDateEpochDay)} and all transactions inside it? This cannot be undone.",
+            message = "Delete ${DateUtils.formatDateRange(cycle.startDateEpochDay, cycle.endDateEpochDay)} and all income/expense transactions inside it? Your savings history and balances will be preserved. This cannot be undone.",
             confirmText = "Delete",
             isDestructive = true,
             onConfirm = {
@@ -103,6 +105,17 @@ fun BudgetCycleManagementScreen(
                 deletingCycle = null
             },
             onDismiss = { deletingCycle = null }
+        )
+    }
+
+    if (deleteError != null) {
+        ConfirmDialog(
+            title = "Cannot Delete Cycle",
+            message = deleteError!!,
+            confirmText = "OK",
+            dismissText = "",
+            onConfirm = { viewModel.clearDeleteCycleError() },
+            onDismiss = { viewModel.clearDeleteCycleError() }
         )
     }
 
@@ -206,16 +219,18 @@ fun BudgetCycleManagementScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
-                                IconButton(
-                                    onClick = { deletingCycle = item.cycle },
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Delete,
-                                        contentDescription = "Delete cycle",
-                                        tint = extra.danger,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                if (!isActive) {
+                                    IconButton(
+                                        onClick = { deletingCycle = item.cycle },
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Delete,
+                                            contentDescription = "Delete cycle",
+                                            tint = extra.danger,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
                             }
 

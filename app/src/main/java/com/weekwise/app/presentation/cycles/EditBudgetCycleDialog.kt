@@ -40,6 +40,7 @@ fun EditBudgetCycleDialog(
     currencyCode: String,
     isSaving: Boolean,
     serverError: String?,
+    onClearServerError: () -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (
         startDateEpochDay: Long,
@@ -72,6 +73,7 @@ fun EditBudgetCycleDialog(
         WeekWiseDatePickerDialog(
             initialEpochDay = startEpochDay,
             onDateSelected = { picked ->
+                onClearServerError()
                 startEpochDay = picked
                 if (endEpochDay < picked) {
                     endEpochDay = picked + 6
@@ -84,22 +86,25 @@ fun EditBudgetCycleDialog(
     if (pickingEndDate) {
         WeekWiseDatePickerDialog(
             initialEpochDay = endEpochDay,
-            onDateSelected = { picked -> endEpochDay = picked },
+            onDateSelected = { picked ->
+                onClearServerError()
+                endEpochDay = picked
+            },
             onDismiss = { pickingEndDate = false }
         )
     }
 
     val incomeMinor = CurrencyFormatter.parseToMinorUnits(incomeText)
-    val savingsMinor = CurrencyFormatter.parseToMinorUnits(savingsText) ?: 0L
-    val carryMinor = CurrencyFormatter.parseToMinorUnits(carryForwardText) ?: 0L
+    val savingsMinor = if (savingsText.isBlank()) 0L else CurrencyFormatter.parseToMinorUnits(savingsText)
+    val carryMinor = if (carryForwardText.isBlank()) 0L else CurrencyFormatter.parseToMinorUnits(carryForwardText)
     val durationDays = (endEpochDay - startEpochDay + 1).coerceAtLeast(0L)
 
     val validationError = when {
         endEpochDay < startEpochDay -> "End date cannot be before start date"
         incomeMinor == null || incomeMinor < 0L -> "Enter a valid income amount"
-        savingsMinor < 0L -> "Savings cannot be negative"
+        savingsMinor == null || savingsMinor < 0L -> "Enter a valid savings amount"
         savingsMinor > incomeMinor -> "Savings cannot exceed total income"
-        carryMinor < 0L -> "Carry forward cannot be negative"
+        carryMinor == null || carryMinor < 0L -> "Enter a valid carry forward amount"
         else -> null
     }
     val displayedError = serverError ?: validationError
@@ -143,21 +148,30 @@ fun EditBudgetCycleDialog(
 
                 AmountInputField(
                     value = incomeText,
-                    onValueChange = { incomeText = it },
+                    onValueChange = {
+                        onClearServerError()
+                        incomeText = it
+                    },
                     label = "Total Income / Allowance",
                     currencySymbol = symbol
                 )
 
                 AmountInputField(
                     value = savingsText,
-                    onValueChange = { savingsText = it },
+                    onValueChange = {
+                        onClearServerError()
+                        savingsText = it
+                    },
                     label = "Savings Allocation",
                     currencySymbol = symbol
                 )
 
                 AmountInputField(
                     value = carryForwardText,
-                    onValueChange = { carryForwardText = it },
+                    onValueChange = {
+                        onClearServerError()
+                        carryForwardText = it
+                    },
                     label = "Carry Forward",
                     currencySymbol = symbol
                 )
@@ -167,12 +181,18 @@ fun EditBudgetCycleDialog(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = status == CycleStatus.ACTIVE,
-                            onClick = { status = CycleStatus.ACTIVE },
+                            onClick = {
+                                onClearServerError()
+                                status = CycleStatus.ACTIVE
+                            },
                             label = { Text("Active") }
                         )
                         FilterChip(
                             selected = status == CycleStatus.COMPLETED,
-                            onClick = { status = CycleStatus.COMPLETED },
+                            onClick = {
+                                onClearServerError()
+                                status = CycleStatus.COMPLETED
+                            },
                             label = { Text("Completed") }
                         )
                     }
@@ -190,7 +210,7 @@ fun EditBudgetCycleDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    if (incomeMinor != null) {
+                    if (incomeMinor != null && savingsMinor != null && carryMinor != null) {
                         onSave(startEpochDay, endEpochDay, incomeMinor, savingsMinor, carryMinor, status)
                     }
                 },

@@ -62,7 +62,6 @@ fun InitialBudgetSetupScreen(
     val symbol = CurrencyFormatter.symbolFor(state.currencyCode)
     var showStartDatePicker by remember { mutableStateOf(false) }
     var customDurationSelected by remember { mutableStateOf(false) }
-    var customDurationText by remember { mutableStateOf(state.durationDays.toString()) }
 
     if (showStartDatePicker) {
         WeekWiseDatePickerDialog(
@@ -154,35 +153,41 @@ fun InitialBudgetSetupScreen(
                         selected = customDurationSelected || state.durationDays !in listOf(7, 14, 30),
                         onClick = {
                             customDurationSelected = true
-                            customDurationText = state.durationDays.toString()
                         },
                         label = { Text("Custom") }
                     )
                 }
                 if (customDurationSelected || state.durationDays !in listOf(7, 14, 30)) {
+                    val parsedDuration = state.durationText.toIntOrNull()
+                    val isDurationInvalid = parsedDuration == null || parsedDuration !in 1..365
                     OutlinedTextField(
-                        value = customDurationText,
-                        onValueChange = { input ->
-                            val digits = input.filter { it.isDigit() }
-                            customDurationText = digits
-                            digits.toIntOrNull()?.let { viewModel.updateDurationDays(it) }
-                        },
+                        value = state.durationText,
+                        onValueChange = viewModel::updateDurationText,
                         label = { Text("Custom days (1–365)") },
+                        isError = isDurationInvalid,
+                        supportingText = if (isDurationInvalid) {
+                            { Text("Enter a number from 1 to 365") }
+                        } else null,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         shape = MaterialTheme.shapes.small,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+                val previewDays = state.validDurationDays
                 Text(
-                    text = "Cycle dates: ${
-                        DateUtils.formatDateRange(
-                            state.startDateEpochDay,
-                            state.startDateEpochDay + state.durationDays - 1
-                        )
-                    }",
+                    text = if (previewDays != null) {
+                        "Cycle dates: ${
+                            DateUtils.formatDateRange(
+                                state.startDateEpochDay,
+                                state.startDateEpochDay + previewDays - 1
+                            )
+                        }"
+                    } else {
+                        "Cycle dates: Enter a valid duration (1–365 days)"
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (previewDays != null) MaterialTheme.colorScheme.onSurfaceVariant else extra.danger
                 )
             }
 
@@ -218,12 +223,17 @@ fun InitialBudgetSetupScreen(
                         bold = true
                     )
                     SummaryRow(
-                        label = "Initial Daily Budget (${state.durationDays} days)",
-                        value = CurrencyFormatter.format(
-                            state.dailyBudgetMinor,
-                            state.currencyCode,
-                            showDecimalsIfWhole = true
-                        ),
+                        label = state.validDurationDays?.let { "Initial Daily Budget ($it days)" }
+                            ?: "Initial Daily Budget",
+                        value = if (state.validDurationDays != null) {
+                            CurrencyFormatter.format(
+                                state.dailyBudgetMinor,
+                                state.currencyCode,
+                                showDecimalsIfWhole = true
+                            )
+                        } else {
+                            "—"
+                        },
                         bold = true
                     )
                 }

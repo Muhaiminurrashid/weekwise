@@ -252,15 +252,21 @@ class TransactionsViewModel @Inject constructor(
 
     fun observeTransactionDetails(transactionId: Long) = transactionRepository.observeById(transactionId)
 
-    fun deleteTransaction(transactionId: Long, onDeleted: () -> Unit) {
+    fun deleteTransaction(
+        transactionId: Long,
+        onDeleted: () -> Unit,
+        onError: (String) -> Unit = {}
+    ) {
         viewModelScope.launch {
             val tx = transactionRepository.getById(transactionId)
             if (tx?.type == TransactionType.INCOME) {
                 recordIncomeUseCase.deleteIncome(transactionId)
+                    .onSuccess { onDeleted() }
+                    .onFailure { err -> onError(err.message ?: "Could not delete income transaction.") }
             } else {
                 recordExpenseUseCase.deleteExpense(transactionId)
+                onDeleted()
             }
-            onDeleted()
         }
     }
 
@@ -280,7 +286,11 @@ class TransactionsViewModel @Inject constructor(
                 selectedCategoryId = tx.categoryId,
                 description = tx.description,
                 dateEpochDay = tx.transactionDateEpochDay,
-                allocation = tx.incomeAllocation ?: IncomeAllocation.SPENDING
+                allocation = tx.incomeAllocation ?: IncomeAllocation.SPENDING,
+                splitSavingsText = if (tx.incomeAllocation == IncomeAllocation.SPLIT) {
+                    CurrencyFormatter.minorToEditableString(tx.incomeSavingsMinor)
+                } else "",
+                selectedSavingsAccountId = tx.targetSavingsAccountId
             )
         }
     }
@@ -303,7 +313,8 @@ class TransactionsViewModel @Inject constructor(
             return
         }
         val splitSavingsMinor = if (state.allocation == IncomeAllocation.SPLIT) {
-            val parsed = CurrencyFormatter.parseToMinorUnits(state.splitSavingsText)
+            val parsed = if (state.splitSavingsText.isBlank()) 0L
+            else CurrencyFormatter.parseToMinorUnits(state.splitSavingsText)
             if (parsed == null || parsed < 0L || parsed > amountMinor) {
                 _incomeForm.update { it.copy(errorMessage = "Savings split must be between 0 and total income.") }
                 return

@@ -60,6 +60,7 @@ fun TransactionDetailsScreen(
     val currencyCode by viewModel.currencyCode.collectAsStateWithLifecycle()
     val extra = LocalExtraColors.current
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var deleteError by remember { mutableStateOf<String?>(null) }
 
     if (showDeleteDialog) {
         ConfirmDialog(
@@ -69,9 +70,24 @@ fun TransactionDetailsScreen(
             isDestructive = true,
             onConfirm = {
                 showDeleteDialog = false
-                viewModel.deleteTransaction(transactionId, onDeleted = onBack)
+                viewModel.deleteTransaction(
+                    transactionId = transactionId,
+                    onDeleted = onBack,
+                    onError = { deleteError = it }
+                )
             },
             onDismiss = { showDeleteDialog = false }
+        )
+    }
+
+    if (deleteError != null) {
+        ConfirmDialog(
+            title = "Cannot Delete Transaction",
+            message = deleteError!!,
+            confirmText = "OK",
+            dismissText = "",
+            onConfirm = { deleteError = null },
+            onDismiss = { deleteError = null }
         )
     }
 
@@ -97,13 +113,13 @@ fun TransactionDetailsScreen(
                         ) {
                             Icon(Icons.Rounded.Edit, contentDescription = "Edit")
                         }
-                    }
-                    IconButton(onClick = { showDeleteDialog = true }) {
-                        Icon(
-                            Icons.Rounded.Delete,
-                            contentDescription = "Delete",
-                            tint = extra.danger
-                        )
+                        IconButton(onClick = { showDeleteDialog = true }) {
+                            Icon(
+                                Icons.Rounded.Delete,
+                                contentDescription = "Delete",
+                                tint = extra.danger
+                            )
+                        }
                     }
                 }
             )

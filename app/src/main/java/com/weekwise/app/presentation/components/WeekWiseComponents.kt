@@ -561,11 +561,13 @@ fun ConfirmDialog(
                 Text(confirmText, fontWeight = FontWeight.SemiBold)
             }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(dismissText)
+        dismissButton = if (dismissText.isNotBlank()) {
+            {
+                TextButton(onClick = onDismiss) {
+                    Text(dismissText)
+                }
             }
-        }
+        } else null
     )
 }
 

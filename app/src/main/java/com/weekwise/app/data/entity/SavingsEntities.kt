@@ -38,7 +38,8 @@ enum class SavingsTransactionType {
     indices = [
         Index(value = ["savingsAccountId"]),
         Index(value = ["budgetCycleId"]),
-        Index(value = ["dateEpochDay"])
+        Index(value = ["dateEpochDay"]),
+        Index(value = ["sourceTransactionId"])
     ]
 )
 data class SavingsTransactionEntity(
@@ -50,6 +51,7 @@ data class SavingsTransactionEntity(
     val dateEpochDay: Long,
     val description: String = "",
     val budgetCycleId: Long? = null,
+    val sourceTransactionId: Long? = null,
     val createdAtEpochMs: Long
 )
 
