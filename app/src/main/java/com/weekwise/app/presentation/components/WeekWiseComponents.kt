@@ -63,6 +63,7 @@ import com.weekwise.app.domain.model.BudgetHealth
 import com.weekwise.app.domain.model.CycleMetrics
 import com.weekwise.app.domain.model.DailySpendingPoint
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.cardContainerColor
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.math.max
@@ -283,7 +284,7 @@ fun WeeklySpendingBarChart(
     val today = DateUtils.todayEpochDay()
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
         border = BorderStroke(0.5.dp, extra.cardBorder),
         shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth()
@@ -385,7 +386,7 @@ fun TransactionRow(
 
     Surface(
         onClick = onClick,
-        color = MaterialTheme.colorScheme.surface,
+        color = cardContainerColor(),
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(0.5.dp, extra.cardBorder),
         modifier = modifier.fillMaxWidth()

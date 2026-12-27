@@ -23,6 +23,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import com.weekwise.app.presentation.theme.screenContainerColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,9 +67,12 @@ fun AddSavingsTransactionScreen(
         )
     }
 
+    val containerColor = screenContainerColor()
     Scaffold(
+        containerColor = containerColor,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
                 title = { Text(if (form.isWithdrawal) "Withdraw Savings" else "Add to Savings") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

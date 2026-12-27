@@ -43,6 +43,9 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import com.weekwise.app.presentation.theme.cardContainerColor
+import com.weekwise.app.presentation.theme.screenContainerColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -214,10 +217,13 @@ fun CategoryManagementScreen(
         )
     }
 
+    val containerColor = screenContainerColor()
     Scaffold(
+        containerColor = containerColor,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
                 title = { Text("Categories & Sources") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -266,7 +272,7 @@ fun CategoryManagementScreen(
                 ) {
                     items(categories, key = { it.id }) { cat ->
                         Surface(
-                            color = MaterialTheme.colorScheme.surface,
+                            color = cardContainerColor(),
                             shape = MaterialTheme.shapes.small,
                             border = BorderStroke(1.dp, extra.cardBorder),
                             modifier = Modifier.fillMaxWidth()
@@ -309,7 +315,7 @@ fun CategoryManagementScreen(
                 ) {
                     items(incomeSources, key = { it.id }) { source ->
                         Surface(
-                            color = MaterialTheme.colorScheme.surface,
+                            color = cardContainerColor(),
                             shape = MaterialTheme.shapes.small,
                             border = BorderStroke(1.dp, extra.cardBorder),
                             modifier = Modifier.fillMaxWidth()

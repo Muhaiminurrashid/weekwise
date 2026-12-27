@@ -64,6 +64,8 @@ import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.presentation.components.AmountInputField
 import com.weekwise.app.presentation.components.ConfirmDialog
 import com.weekwise.app.presentation.theme.LocalExtraColors
+import com.weekwise.app.presentation.theme.cardContainerColor
+import com.weekwise.app.presentation.theme.screenContainerColor
 import java.time.DayOfWeek
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -226,7 +228,7 @@ fun SettingsScreen(
     if (showResetConfirm) {
         ConfirmDialog(
             title = "Reset All Data",
-            message = "This will permanently delete all cycles, transactions, savings goals, and custom categories. This action cannot be undone.",
+            message = "This will permanently delete all cycles, transactions, savings goals, custom categories, and appearance preferences (including any custom background). This action cannot be undone.",
             confirmText = "Reset Everything",
             isDestructive = true,
             onConfirm = {
@@ -237,13 +239,14 @@ fun SettingsScreen(
         )
     }
 
+    val containerColor = screenContainerColor()
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = containerColor,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = containerColor
                 ),
                 title = { Text("Settings", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
@@ -263,7 +266,7 @@ fun SettingsScreen(
         ) {
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
                     border = BorderStroke(0.5.dp, extra.cardBorder),
                     shape = MaterialTheme.shapes.medium
                 ) {
@@ -284,7 +287,12 @@ fun SettingsScreen(
                         HorizontalDivider(color = extra.cardBorder)
                         SettingsActionRow(
                             title = "Appearance & Theme",
-                            subtitle = "${prefs.themePalette.displayName} · ${prefs.themeMode.displayName}",
+                            subtitle = buildString {
+                                append("${prefs.themePalette.displayName} · ${prefs.themeMode.displayName}")
+                                if (prefs.customBackgroundEnabled && prefs.customBackgroundFileName != null) {
+                                    append(" · Custom BG")
+                                }
+                            },
                             icon = Icons.Rounded.Palette,
                             onClick = onOpenThemeSelection
                         )
@@ -301,7 +309,7 @@ fun SettingsScreen(
 
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
                     border = BorderStroke(0.5.dp, extra.cardBorder),
                     shape = MaterialTheme.shapes.medium
                 ) {
@@ -377,7 +385,7 @@ fun SettingsScreen(
 
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
                     border = BorderStroke(0.5.dp, extra.cardBorder),
                     shape = MaterialTheme.shapes.medium
                 ) {

@@ -34,6 +34,9 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import com.weekwise.app.presentation.theme.screenContainerColor
+import com.weekwise.app.presentation.theme.cardContainerColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,9 +86,12 @@ fun NewBudgetCycleSetupScreen(
         )
     }
 
+    val containerColor = screenContainerColor()
     Scaffold(
+        containerColor = containerColor,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
                 title = { Text("New Budget Cycle") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -105,7 +111,7 @@ fun NewBudgetCycleSetupScreen(
         ) {
             form.previousMetrics?.let { prev ->
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
                     border = BorderStroke(1.dp, extra.cardBorder),
                     shape = MaterialTheme.shapes.medium
                 ) {
@@ -131,7 +137,7 @@ fun NewBudgetCycleSetupScreen(
 
                 if (form.leftoverMinor > 0L) {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
                         border = BorderStroke(1.dp, extra.cardBorder),
                         shape = MaterialTheme.shapes.medium
                     ) {
