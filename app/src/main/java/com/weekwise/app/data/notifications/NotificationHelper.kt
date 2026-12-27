@@ -22,24 +22,38 @@ class NotificationHelper @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     companion object {
-        const val CHANNEL_ID = "weekwise_reminders"
+        const val REMINDERS_CHANNEL_ID = "weekwise_daily_reminders"
+        const val ALERTS_CHANNEL_ID = "weekwise_budget_alerts"
         const val DAILY_REMINDER_ID = 1001
         const val SPENDING_ALERT_ID = 1002
+        const val WEEKLY_REPORT_ID = 1003
     }
 
-    fun ensureChannel() {
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "Weekly Budget Reminders",
+    fun ensureChannels() {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val remindersChannel = NotificationChannel(
+            REMINDERS_CHANNEL_ID,
+            "Daily & Weekly Reminders",
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Daily expense logging reminders and budget pace alerts"
+            description = "Daily expense logging reminders and weekly summary notifications"
         }
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.createNotificationChannel(channel)
+        val alertsChannel = NotificationChannel(
+            ALERTS_CHANNEL_ID,
+            "Budget Pace Alerts",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Alerts when spending pace exceeds your target or budget"
+        }
+        manager.createNotificationChannels(listOf(remindersChannel, alertsChannel))
     }
 
-    fun showNotification(id: Int, title: String, message: String) {
+    fun showNotification(
+        id: Int,
+        title: String,
+        message: String,
+        isAlert: Boolean = false
+    ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 context,
@@ -48,7 +62,7 @@ class NotificationHelper @Inject constructor(
             if (!granted) return
         }
 
-        ensureChannel()
+        ensureChannels()
 
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -60,11 +74,15 @@ class NotificationHelper @Inject constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+        val channelId = if (isAlert) ALERTS_CHANNEL_ID else REMINDERS_CHANNEL_ID
+        val priority = if (isAlert) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT
+
+        val notification = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(R.drawable.ic_stat_weekwise)
             .setContentTitle(title)
             .setContentText(message)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(priority)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .build()
