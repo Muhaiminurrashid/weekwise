@@ -68,7 +68,7 @@ fun OnboardingScreen(
                     dotColor = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "Weekly clarity for every dollar.",
+                    text = "Weekly clarity for every budget.",
                     style = MaterialTheme.typography.displaySmall,
                     color = MaterialTheme.colorScheme.onBackground,
                     fontWeight = FontWeight.Bold

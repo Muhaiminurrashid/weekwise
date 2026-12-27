@@ -1302,4 +1302,28 @@ class WeekWiseDatabaseTest {
         migratedDb.close()
         context.deleteDatabase(dbName)
     }
+
+    @Test
+    fun `exportTransactionsCsv escapes commas and quotes cleanly`() = runTest {
+        seedDefaults()
+        val cycleId = budgetRepository.createInitialCycle(100L, 7, 100_000L, 20_000L)
+        val catId = db.categoryDao().getAll().first().id
+        recordExpenseUseCase.saveExpense(
+            cycleId = cycleId,
+            amountMinor = 12_550L,
+            categoryId = catId,
+            title = "Coffee, \"Special\"",
+            description = "",
+            dateEpochDay = 101L,
+            paymentMethod = "Card",
+            notes = "Line1"
+        ).getOrThrow()
+
+        val csv = backupRepository.exportTransactionsCsv()
+        val lines = csv.trim().lines()
+        assertThat(lines).hasSize(2)
+        assertThat(lines[0]).isEqualTo("Date,Type,Category,Title,Amount,PaymentMethod,Allocation,Notes")
+        assertThat(lines[1]).contains("\"Coffee, \"\"Special\"\"\"")
+        assertThat(lines[1]).contains("125.5")
+    }
 }
