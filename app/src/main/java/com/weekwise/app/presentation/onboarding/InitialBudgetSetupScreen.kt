@@ -103,12 +103,12 @@ fun InitialBudgetSetupScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Bento Card 1: Income & Savings
             BentoCard(
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -130,7 +130,7 @@ fun InitialBudgetSetupScreen(
 
             // Bento Card 2: Schedule & Duration
             BentoCard(
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -239,7 +239,7 @@ fun InitialBudgetSetupScreen(
                     MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
                 ),
                 borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
-                contentPadding = PaddingValues(18.dp),
+                contentPadding = PaddingValues(14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -295,10 +295,10 @@ fun InitialBudgetSetupScreen(
             Button(
                 onClick = { viewModel.completeSetup(onSetupCompleted) },
                 enabled = !state.isSaving,
-                shape = MaterialTheme.shapes.large,
+                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(46.dp)
             ) {
                 if (state.isSaving) {
                     CircularProgressIndicator(

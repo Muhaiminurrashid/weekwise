@@ -132,12 +132,12 @@ fun AddExpenseScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Bento Card 1: Core Amount & Title
             BentoCard(
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -164,7 +164,7 @@ fun AddExpenseScreen(
 
             // Bento Card 2: Category Selection
             BentoCard(
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -193,7 +193,7 @@ fun AddExpenseScreen(
 
             // Bento Card 3: Date, Cycle & Payment Method
             BentoCard(
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -261,7 +261,7 @@ fun AddExpenseScreen(
 
             // Bento Card 4: Optional Notes
             BentoCard(
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -303,10 +303,10 @@ fun AddExpenseScreen(
             Button(
                 onClick = { viewModel.submitExpense(onSuccess = onSaved) },
                 enabled = !form.isSaving,
-                shape = MaterialTheme.shapes.large,
+                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(46.dp)
             ) {
                 Text(
                     text = if (transactionId != null) "Update Expense" else "Save Expense",

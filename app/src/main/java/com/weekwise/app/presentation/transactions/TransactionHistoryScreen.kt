@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -102,13 +103,14 @@ fun TransactionHistoryScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onAddExpense,
-                shape = MaterialTheme.shapes.large,
+                shape = MaterialTheme.shapes.medium,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 elevation = FloatingActionButtonDefaults.elevation(
                     defaultElevation = 1.dp,
                     pressedElevation = 2.dp
-                )
+                ),
+                modifier = Modifier.size(46.dp)
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = "Add Expense")
             }
@@ -146,12 +148,12 @@ fun TransactionHistoryScreen(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
             )
 
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 item {
                     FilterChip(
@@ -229,13 +231,13 @@ fun TransactionHistoryScreen(
                 }
             } else {
                 LazyColumn(
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 84.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 72.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     // Compact Bento Summary Strip
                     item(key = "summary_strip") {
-                        BentoRow(spacing = 10.dp) {
+                        BentoRow(spacing = 8.dp) {
                             BentoStatTile(
                                 eyebrow = "Total Outflow",
                                 value = CurrencyFormatter.format(filteredExpenseMinor, state.currencyCode),

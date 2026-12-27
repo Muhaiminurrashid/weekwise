@@ -212,8 +212,8 @@ fun ThemeSelectionScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
                 LiveThemePreviewCard(
@@ -442,7 +442,7 @@ private fun LiveThemePreviewCard(
     val heroBg by animateColorAsState(targetValue = extra.heroStart, label = "heroBg")
 
     BentoCard(
-        contentPadding = PaddingValues(14.dp),
+        contentPadding = PaddingValues(12.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -465,12 +465,12 @@ private fun LiveThemePreviewCard(
             // Matte Bento Hero Preview
             Surface(
                 color = heroBg,
-                shape = MaterialTheme.shapes.large,
+                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     BentoEyebrow(
                         text = "Remaining Weekly Budget",

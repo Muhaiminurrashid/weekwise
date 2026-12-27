@@ -166,13 +166,13 @@ fun TransactionDetailsScreen(
                     .fillMaxSize()
                     .padding(padding)
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // Hero Receipt Bento Card
                 BentoCard(
-                    shape = MaterialTheme.shapes.extraLarge,
-                    contentPadding = PaddingValues(24.dp),
+                    shape = MaterialTheme.shapes.large,
+                    contentPadding = PaddingValues(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -182,8 +182,8 @@ fun TransactionDetailsScreen(
                         SquircleIconBadge(
                             icon = CategoryIconMapper.iconFor(cat.iconKey),
                             tint = catColor,
-                            size = 56.dp,
-                            iconSize = 26.dp,
+                            size = 46.dp,
+                            iconSize = 22.dp,
                             contentDescription = cat.name
                         )
                         Spacer(modifier = Modifier.height(14.dp))
@@ -223,7 +223,7 @@ fun TransactionDetailsScreen(
                 }
 
                 // 2-Column Metadata Bento Row
-                BentoRow(spacing = 10.dp) {
+                BentoRow(spacing = 8.dp) {
                     BentoStatTile(
                         eyebrow = "Category",
                         value = cat.name,
@@ -241,7 +241,7 @@ fun TransactionDetailsScreen(
                 // Additional Metadata Bento Card
                 if (tx.paymentMethod.isNotBlank() || tx.description.isNotBlank() || tx.notes.isNotBlank()) {
                     BentoCard(
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding = PaddingValues(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

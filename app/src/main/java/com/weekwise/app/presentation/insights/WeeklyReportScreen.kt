@@ -120,8 +120,8 @@ fun WeeklyReportScreen(
         } else {
             val m = report.metrics
             LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
@@ -132,11 +132,11 @@ fun WeeklyReportScreen(
                         containerColor = extra.heroStart.copy(alpha = if (hasCustomBg) 0.90f else 1f),
                         contentColor = Color.White,
                         borderColor = Color.White.copy(alpha = 0.12f),
-                        shape = MaterialTheme.shapes.extraLarge,
-                        contentPadding = PaddingValues(20.dp),
+                        shape = MaterialTheme.shapes.large,
+                        contentPadding = PaddingValues(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -179,7 +179,7 @@ fun WeeklyReportScreen(
 
                 // 2x2 Bento Metrics
                 item {
-                    BentoRow(spacing = 10.dp) {
+                    BentoRow(spacing = 8.dp) {
                         BentoStatTile(
                             eyebrow = "Total Income",
                             value = CurrencyFormatter.format(m.totalIncomeMinor, currency),
@@ -196,7 +196,7 @@ fun WeeklyReportScreen(
                 }
 
                 item {
-                    BentoRow(spacing = 10.dp) {
+                    BentoRow(spacing = 8.dp) {
                         BentoStatTile(
                             eyebrow = "Planned Savings",
                             value = CurrencyFormatter.format(m.plannedSavingsMinor, currency),

@@ -147,13 +147,14 @@ fun BudgetCycleManagementScreen(
             val activeId = state.cycles.firstOrNull { it.cycle.status == CycleStatus.ACTIVE }?.cycle?.id
             FloatingActionButton(
                 onClick = { onStartNewCycle(activeId) },
-                shape = MaterialTheme.shapes.large,
+                shape = MaterialTheme.shapes.medium,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 elevation = FloatingActionButtonDefaults.elevation(
                     defaultElevation = 1.dp,
                     pressedElevation = 2.dp
-                )
+                ),
+                modifier = Modifier.size(46.dp)
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = "New Cycle")
             }
@@ -185,8 +186,8 @@ fun BudgetCycleManagementScreen(
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 84.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 72.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
@@ -197,10 +198,10 @@ fun BudgetCycleManagementScreen(
                         onClick = { onCycleClick(item.cycle.id) },
                         borderColor = if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else cardBorderColor(),
                         borderWidth = if (isActive) 1.25.dp else 0.75.dp,
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding = PaddingValues(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,

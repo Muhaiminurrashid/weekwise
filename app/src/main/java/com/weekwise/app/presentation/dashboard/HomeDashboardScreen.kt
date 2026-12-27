@@ -247,12 +247,12 @@ fun HomeDashboardScreen(
 
                 LazyColumn(
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 6.dp,
-                        bottom = 20.dp
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = 4.dp,
+                        bottom = 14.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding)
@@ -308,10 +308,10 @@ fun HomeDashboardScreen(
 
                     // Bento Block 2: Asymmetric 2-Column Pace & Savings Row
                     item {
-                        BentoRow(spacing = 10.dp) {
+                        BentoRow(spacing = 8.dp) {
                             // Daily Pace Tile (wider)
                             BentoCard(
-                                contentPadding = PaddingValues(15.dp),
+                                contentPadding = PaddingValues(12.dp),
                                 modifier = Modifier
                                     .weight(1.18f)
                                     .fillMaxHeight()
@@ -324,14 +324,14 @@ fun HomeDashboardScreen(
                                         text = "Daily Pace",
                                         dotColor = MaterialTheme.colorScheme.primary
                                     )
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
                                             text = CurrencyFormatter.format(
                                                 metrics.recommendedDailyBudgetMinor,
                                                 currency
                                             ),
-                                            style = MaterialTheme.typography.headlineSmall,
+                                            style = MaterialTheme.typography.titleLarge,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -363,7 +363,7 @@ fun HomeDashboardScreen(
                                     MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
                                 ),
                                 borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f),
-                                contentPadding = PaddingValues(15.dp),
+                                contentPadding = PaddingValues(12.dp),
                                 modifier = Modifier
                                     .weight(0.82f)
                                     .fillMaxHeight()
@@ -378,11 +378,11 @@ fun HomeDashboardScreen(
                                         trailingIcon = Icons.Rounded.Edit,
                                         trailingTint = MaterialTheme.colorScheme.secondary
                                     )
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
                                             text = "${metrics.savingsRatePercentage.roundToInt()}%",
-                                            style = MaterialTheme.typography.headlineSmall,
+                                            style = MaterialTheme.typography.titleLarge,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1
@@ -471,14 +471,14 @@ private fun HeaderIconPill(
         shape = MaterialTheme.shapes.small,
         color = cardContainerColor(),
         border = BorderStroke(0.75.dp, cardBorderColor()),
-        modifier = Modifier.size(38.dp)
+        modifier = Modifier.size(34.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(19.dp)
+                modifier = Modifier.size(17.dp)
             )
         }
     }
@@ -493,7 +493,7 @@ private fun QuickActionsBentoRow(
     val extra = LocalExtraColors.current
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         BentoActionTile(
             icon = Icons.Rounded.Add,

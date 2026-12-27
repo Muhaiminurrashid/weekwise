@@ -252,13 +252,14 @@ fun CategoryManagementScreen(
                     if (selectedTab == 0) showAddCategoryDialog = true
                     else showAddSourceDialog = true
                 },
-                shape = MaterialTheme.shapes.large,
+                shape = MaterialTheme.shapes.medium,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 elevation = FloatingActionButtonDefaults.elevation(
                     defaultElevation = 1.dp,
                     pressedElevation = 2.dp
-                )
+                ),
+                modifier = Modifier.size(46.dp)
             ) {
                 Icon(
                     Icons.Rounded.Add,
@@ -294,8 +295,8 @@ fun CategoryManagementScreen(
             }
 
             LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 84.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 72.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 if (selectedTab == 0) {
@@ -309,17 +310,17 @@ fun CategoryManagementScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     SquircleIconBadge(
                                         icon = CategoryIconMapper.iconFor(cat.iconKey),
                                         tint = tint,
-                                        size = 38.dp,
-                                        iconSize = 18.dp,
+                                        size = 32.dp,
+                                        iconSize = 16.dp,
                                         contentDescription = cat.name
                                     )
-                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = cat.name,
@@ -361,17 +362,17 @@ fun CategoryManagementScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     SquircleIconBadge(
                                         icon = Icons.Rounded.Payments,
                                         tint = extra.success,
-                                        size = 38.dp,
-                                        iconSize = 18.dp,
+                                        size = 32.dp,
+                                        iconSize = 16.dp,
                                         contentDescription = source.name
                                     )
-                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = source.name,

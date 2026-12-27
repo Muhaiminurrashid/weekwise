@@ -91,21 +91,21 @@ fun SplashScreen(
             }
         ) {
             Surface(
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = MaterialTheme.shapes.large,
                 color = extra.heroStart,
                 border = BorderStroke(0.75.dp, cardBorderColor()),
-                modifier = Modifier.size(84.dp)
+                modifier = Modifier.size(68.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.AccountBalanceWallet,
                         contentDescription = "WeekWise",
                         tint = Color.White,
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(32.dp)
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = "WeekWise",
                 style = MaterialTheme.typography.displaySmall,

@@ -114,12 +114,12 @@ fun NewBudgetCycleSetupScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             form.previousMetrics?.let { prev ->
                 BentoCard(
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -138,7 +138,7 @@ fun NewBudgetCycleSetupScreen(
 
                 if (form.leftoverMinor > 0L) {
                     BentoCard(
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding = PaddingValues(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -179,7 +179,7 @@ fun NewBudgetCycleSetupScreen(
             }
 
             BentoCard(
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -200,7 +200,7 @@ fun NewBudgetCycleSetupScreen(
             }
 
             BentoCard(
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -282,10 +282,10 @@ fun NewBudgetCycleSetupScreen(
             Button(
                 onClick = { viewModel.startNewCycle(onSuccess = onCreated) },
                 enabled = !form.isSaving,
-                shape = MaterialTheme.shapes.large,
+                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(46.dp)
             ) {
                 Text(
                     text = "Start New Cycle",

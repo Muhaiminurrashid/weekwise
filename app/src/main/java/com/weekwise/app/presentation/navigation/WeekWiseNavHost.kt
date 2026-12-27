@@ -409,11 +409,11 @@ private fun MinimalFloatingBottomBar(
                 else MaterialTheme.colorScheme.background
             )
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            shape = RoundedCornerShape(26.dp),
+            shape = RoundedCornerShape(20.dp),
             color = barBg,
             border = BorderStroke(0.75.dp, cardBorderColor()),
             tonalElevation = 0.dp,
@@ -423,7 +423,7 @@ private fun MinimalFloatingBottomBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -452,7 +452,7 @@ private fun MinimalFloatingBottomBar(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .background(pillColor)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
@@ -460,17 +460,17 @@ private fun MinimalFloatingBottomBar(
                                 role = Role.Tab,
                                 onClick = { onSelect(item.screen) }
                             )
-                            .padding(vertical = 8.dp, horizontal = 4.dp)
+                            .padding(vertical = 5.dp, horizontal = 4.dp)
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Icon(
                                 imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
                                 contentDescription = item.label,
                                 tint = contentColor,
-                                modifier = Modifier.size(21.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                             Text(
                                 text = item.label,

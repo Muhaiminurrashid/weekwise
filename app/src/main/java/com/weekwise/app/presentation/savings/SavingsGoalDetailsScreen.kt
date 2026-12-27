@@ -217,19 +217,19 @@ fun SavingsGoalDetailsScreen(
             else (currentGoal.currentBalanceMinor.toFloat() / currentGoal.targetAmountMinor.toFloat()).coerceIn(0f, 1f)
 
             LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
             ) {
                 item {
                     BentoCard(
-                        shape = MaterialTheme.shapes.extraLarge,
-                        contentPadding = PaddingValues(20.dp),
+                        shape = MaterialTheme.shapes.large,
+                        contentPadding = PaddingValues(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             BentoEyebrow(
                                 text = "Current Balance",
                                 dotColor = MaterialTheme.colorScheme.secondary
@@ -261,14 +261,14 @@ fun SavingsGoalDetailsScreen(
                                     shape = MaterialTheme.shapes.medium,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(46.dp)
+                                        .height(42.dp)
                                 ) { Text("Deposit", fontWeight = FontWeight.SemiBold) }
                                 OutlinedButton(
                                     onClick = { onAddTransaction(accountId, true) },
                                     shape = MaterialTheme.shapes.medium,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(46.dp)
+                                        .height(42.dp)
                                 ) { Text("Withdraw", fontWeight = FontWeight.SemiBold) }
                             }
                         }

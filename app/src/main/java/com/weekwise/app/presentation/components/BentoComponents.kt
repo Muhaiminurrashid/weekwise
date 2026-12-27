@@ -58,8 +58,8 @@ fun BentoCard(
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     borderColor: Color = cardBorderColor(),
     borderWidth: Dp = 0.75.dp,
-    shape: Shape = MaterialTheme.shapes.large,
-    contentPadding: PaddingValues = PaddingValues(16.dp),
+    shape: Shape = MaterialTheme.shapes.medium,
+    contentPadding: PaddingValues = PaddingValues(12.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
     val border = if (borderWidth > 0.dp) BorderStroke(borderWidth, borderColor) else null
@@ -118,7 +118,7 @@ fun BentoCard(
 @Composable
 fun BentoRow(
     modifier: Modifier = Modifier,
-    spacing: Dp = 10.dp,
+    spacing: Dp = 8.dp,
     content: @Composable RowScope.() -> Unit
 ) {
     Row(
@@ -181,8 +181,8 @@ fun SquircleIconBadge(
     icon: ImageVector,
     tint: Color,
     containerColor: Color = tint.copy(alpha = 0.12f),
-    size: Dp = 38.dp,
-    iconSize: Dp = 19.dp,
+    size: Dp = 32.dp,
+    iconSize: Dp = 16.dp,
     contentDescription: String? = null,
     modifier: Modifier = Modifier
 ) {
@@ -246,14 +246,14 @@ fun BentoSectionHeader(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     if (actionIcon != null) {
                         Icon(
                             imageVector = actionIcon,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(13.dp)
                         )
                     }
                     Text(
@@ -325,7 +325,7 @@ fun BentoStatTile(
         onClick = onClick,
         containerColor = containerColor,
         borderColor = borderColor,
-        contentPadding = PaddingValues(14.dp)
+        contentPadding = PaddingValues(11.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxHeight(),
@@ -336,11 +336,11 @@ fun BentoStatTile(
                 dotColor = accentColor,
                 trailingIcon = trailingIcon
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = valueColor,
                     maxLines = 1,
@@ -379,7 +379,7 @@ fun BentoActionTile(
         containerColor = containerColor,
         borderColor = borderColor,
         shape = MaterialTheme.shapes.medium,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
         modifier = modifier
     ) {
         Row(
@@ -390,10 +390,10 @@ fun BentoActionTile(
             SquircleIconBadge(
                 icon = icon,
                 tint = tint,
-                size = 28.dp,
-                iconSize = 15.dp
+                size = 24.dp,
+                iconSize = 13.dp
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,

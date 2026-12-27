@@ -277,8 +277,8 @@ fun SettingsScreen(
         }
     ) { padding ->
         LazyColumn(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -350,7 +350,7 @@ fun SettingsScreen(
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
                     BentoCard(
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding = PaddingValues(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -502,15 +502,15 @@ private fun SettingsActionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         SquircleIconBadge(
             icon = icon,
             tint = tint,
-            size = 38.dp,
-            iconSize = 18.dp
+            size = 32.dp,
+            iconSize = 16.dp
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(

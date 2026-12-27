@@ -145,10 +145,10 @@ fun BalanceHeroCard(
         containerColor = heroBg,
         contentColor = Color.White,
         borderColor = Color.White.copy(alpha = if (hasCustomBg) 0.22f else 0.10f),
-        shape = MaterialTheme.shapes.extraLarge,
-        contentPadding = PaddingValues(20.dp)
+        shape = MaterialTheme.shapes.large,
+        contentPadding = PaddingValues(14.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -167,7 +167,7 @@ fun BalanceHeroCard(
                         metrics.remainingSpendingBudgetMinor,
                         currencyCode
                     ),
-                    style = MaterialTheme.typography.displayLarge,
+                    style = MaterialTheme.typography.displayMedium,
                     color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -187,7 +187,7 @@ fun BalanceHeroCard(
                 progress = rawFraction,
                 color = progressBarColor,
                 trackColor = Color.White.copy(alpha = 0.16f),
-                height = 6.dp
+                height = 4.dp
             )
 
             HorizontalDivider(
@@ -279,9 +279,9 @@ fun WeeklySpendingBarChart(
 
     BentoCard(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(16.dp)
+        contentPadding = PaddingValues(12.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -311,7 +311,7 @@ fun WeeklySpendingBarChart(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(148.dp),
+                    .height(112.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
@@ -405,17 +405,17 @@ fun TransactionRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             SquircleIconBadge(
                 icon = CategoryIconMapper.iconFor(cat.iconKey),
                 tint = catColor,
-                size = 40.dp,
-                iconSize = 19.dp,
+                size = 34.dp,
+                iconSize = 16.dp,
                 contentDescription = cat.name
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = tx.title.ifBlank { cat.name },
@@ -483,16 +483,16 @@ fun EmptyStateView(
         verticalArrangement = Arrangement.Center,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 28.dp)
+            .padding(horizontal = 16.dp, vertical = 18.dp)
     ) {
         SquircleIconBadge(
             icon = icon,
             tint = MaterialTheme.colorScheme.primary,
             containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-            size = 52.dp,
-            iconSize = 24.dp
+            size = 42.dp,
+            iconSize = 20.dp
         )
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,

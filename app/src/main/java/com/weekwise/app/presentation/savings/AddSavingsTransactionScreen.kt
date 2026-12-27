@@ -101,11 +101,11 @@ fun AddSavingsTransactionScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             BentoCard(
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -136,7 +136,7 @@ fun AddSavingsTransactionScreen(
             }
 
             BentoCard(
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -177,10 +177,10 @@ fun AddSavingsTransactionScreen(
             Button(
                 onClick = { viewModel.submitSavingsTransaction(onSuccess = onSaved) },
                 enabled = !form.isSaving,
-                shape = MaterialTheme.shapes.large,
+                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(46.dp)
             ) {
                 Text(
                     text = if (form.isWithdrawal) "Confirm Withdrawal" else "Confirm Deposit",

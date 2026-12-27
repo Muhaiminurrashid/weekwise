@@ -59,8 +59,8 @@ fun OnboardingScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BentoEyebrow(
@@ -103,19 +103,19 @@ fun OnboardingScreen(
                 }
 
                 BentoCard(
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         SquircleIconBadge(
                             icon = Icons.Rounded.CalendarMonth,
                             tint = MaterialTheme.colorScheme.tertiary,
-                            size = 42.dp,
-                            iconSize = 20.dp
+                            size = 34.dp,
+                            iconSize = 17.dp
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
@@ -134,7 +134,7 @@ fun OnboardingScreen(
             }
 
             BentoCard(
-                contentPadding = PaddingValues(18.dp),
+                contentPadding = PaddingValues(14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -178,10 +178,10 @@ fun OnboardingScreen(
 
             Button(
                 onClick = onContinueToBudgetSetup,
-                shape = MaterialTheme.shapes.large,
+                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(46.dp)
             ) {
                 Text(
                     text = "Set Up My First Week",
@@ -204,7 +204,7 @@ private fun BentoFeatureTile(
 ) {
     BentoCard(
         containerColor = containerColor,
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(12.dp),
         modifier = modifier.fillMaxHeight()
     ) {
         Column(
@@ -214,10 +214,10 @@ private fun BentoFeatureTile(
             SquircleIconBadge(
                 icon = icon,
                 tint = accentTint,
-                size = 38.dp,
-                iconSize = 19.dp
+                size = 32.dp,
+                iconSize = 16.dp
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = title,

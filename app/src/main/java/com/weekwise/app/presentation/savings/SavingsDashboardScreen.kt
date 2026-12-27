@@ -115,21 +115,22 @@ fun SavingsDashboardScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showNewGoalDialog = true },
-                shape = MaterialTheme.shapes.large,
+                shape = MaterialTheme.shapes.medium,
                 containerColor = MaterialTheme.colorScheme.secondary,
                 contentColor = MaterialTheme.colorScheme.onSecondary,
                 elevation = FloatingActionButtonDefaults.elevation(
                     defaultElevation = 1.dp,
                     pressedElevation = 2.dp
-                )
+                ),
+                modifier = Modifier.size(46.dp)
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = "New Savings Goal")
             }
         }
     ) { padding ->
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 84.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 72.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -140,11 +141,11 @@ fun SavingsDashboardScreen(
                     containerColor = extra.heroStart.copy(alpha = if (hasCustomBg) 0.90f else 1f),
                     contentColor = Color.White,
                     borderColor = Color.White.copy(alpha = if (hasCustomBg) 0.22f else 0.10f),
-                    shape = MaterialTheme.shapes.extraLarge,
-                    contentPadding = PaddingValues(20.dp),
+                    shape = MaterialTheme.shapes.large,
+                    contentPadding = PaddingValues(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -158,13 +159,13 @@ fun SavingsDashboardScreen(
                                 icon = Icons.Rounded.Savings,
                                 tint = Color.White,
                                 containerColor = Color.White.copy(alpha = 0.14f),
-                                size = 34.dp,
-                                iconSize = 18.dp
+                                size = 28.dp,
+                                iconSize = 15.dp
                             )
                         }
                         Text(
                             text = CurrencyFormatter.format(state.totalSavingsMinor, state.currencyCode),
-                            style = MaterialTheme.typography.displayLarge,
+                            style = MaterialTheme.typography.displayMedium,
                             color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -180,7 +181,7 @@ fun SavingsDashboardScreen(
 
             // Bento Block 2: Asymmetric Allocation & Rollover Row
             item {
-                BentoRow(spacing = 10.dp) {
+                BentoRow(spacing = 8.dp) {
                     BentoStatTile(
                         eyebrow = "This Week",
                         value = CurrencyFormatter.format(
@@ -282,10 +283,10 @@ private fun SavingsGoalCard(
 
     BentoCard(
         onClick = onClick,
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(12.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -299,10 +300,10 @@ private fun SavingsGoalCard(
                         icon = CategoryIconMapper.iconFor(goal.iconKey),
                         tint = MaterialTheme.colorScheme.secondary,
                         containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
-                        size = 42.dp,
-                        iconSize = 20.dp
+                        size = 36.dp,
+                        iconSize = 17.dp
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
                             text = goal.name,
@@ -391,7 +392,7 @@ fun SavingsTransactionRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {

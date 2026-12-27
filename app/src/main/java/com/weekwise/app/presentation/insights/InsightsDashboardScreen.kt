@@ -131,8 +131,8 @@ fun InsightsDashboardScreen(
         } else {
             val currency = state.currencyCode
             LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
@@ -140,10 +140,10 @@ fun InsightsDashboardScreen(
                 // Bento Row 1: Editorial Budget Health Card
                 item {
                     BentoCard(
-                        contentPadding = PaddingValues(18.dp),
+                        contentPadding = PaddingValues(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -173,7 +173,7 @@ fun InsightsDashboardScreen(
 
                 // Bento Row 2: Asymmetric Projected Spend (1.22f) + Savings Rate (0.78f)
                 item {
-                    BentoRow(spacing = 10.dp) {
+                    BentoRow(spacing = 8.dp) {
                         BentoStatTile(
                             eyebrow = "Projected Spend",
                             value = CurrencyFormatter.format(
@@ -191,7 +191,7 @@ fun InsightsDashboardScreen(
                                 MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.52f)
                             ),
                             borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f),
-                            contentPadding = PaddingValues(14.dp),
+                            contentPadding = PaddingValues(11.dp),
                             modifier = Modifier
                                 .weight(0.78f)
                                 .fillMaxHeight()
@@ -204,11 +204,11 @@ fun InsightsDashboardScreen(
                                     text = "Saved",
                                     color = MaterialTheme.colorScheme.secondary
                                 )
-                                Spacer(modifier = Modifier.height(10.dp))
+                                Spacer(modifier = Modifier.height(6.dp))
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
                                         text = "${metrics.savingsRatePercentage.roundToInt()}%",
-                                        style = MaterialTheme.typography.displaySmall,
+                                        style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1
@@ -226,7 +226,7 @@ fun InsightsDashboardScreen(
 
                 // Bento Row 3: Peak Day + Week-over-Week Delta (or Today's Allowance)
                 item {
-                    BentoRow(spacing = 10.dp) {
+                    BentoRow(spacing = 8.dp) {
                         val peak = snapshot.highestSpendingDay
                         BentoStatTile(
                             eyebrow = "Highest Day",
@@ -276,10 +276,10 @@ fun InsightsDashboardScreen(
                 if (snapshot.categoryBreakdowns.isNotEmpty()) {
                     item {
                         BentoCard(
-                            contentPadding = PaddingValues(16.dp),
+                            contentPadding = PaddingValues(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     BentoEyebrow(text = "Distribution")
                                     Text(
@@ -301,8 +301,8 @@ fun InsightsDashboardScreen(
                                             SquircleIconBadge(
                                                 icon = CategoryIconMapper.iconFor(cat.category.iconKey),
                                                 tint = color,
-                                                size = 32.dp,
-                                                iconSize = 16.dp
+                                                size = 28.dp,
+                                                iconSize = 14.dp
                                             )
                                             Spacer(modifier = Modifier.width(10.dp))
                                             Column(modifier = Modifier.weight(1f)) {
