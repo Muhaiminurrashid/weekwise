@@ -147,6 +147,10 @@ class HomeViewModel @Inject constructor(
         _editCycleDialogState.value = EditCycleDialogState(isOpen = false)
     }
 
+    fun clearEditCycleError() {
+        _editCycleDialogState.update { it.copy(errorMessage = null) }
+    }
+
     fun updateActiveCycle(
         cycleId: Long,
         startDateEpochDay: Long,

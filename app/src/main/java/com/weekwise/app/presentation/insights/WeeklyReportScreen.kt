@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -26,6 +27,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,6 +38,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.weekwise.app.core.util.CurrencyFormatter
 import com.weekwise.app.core.util.DateUtils
+import com.weekwise.app.domain.model.WeeklyReportData
+import kotlinx.coroutines.flow.map
 import com.weekwise.app.presentation.components.BentoCard
 import com.weekwise.app.presentation.components.BentoEyebrow
 import com.weekwise.app.presentation.components.BentoProgressBar
@@ -58,10 +62,15 @@ fun WeeklyReportScreen(
     onBack: () -> Unit,
     viewModel: InsightsViewModel = hiltViewModel()
 ) {
-    val reportPair by viewModel.observeWeeklyReport(cycleId)
-        .collectAsStateWithLifecycle(initialValue = null to "BDT")
-    val report = reportPair.first
-    val currency = reportPair.second
+    val reportFlow = remember(cycleId) {
+        viewModel.observeWeeklyReport(cycleId).map { (r, cur) -> Triple(false, r, cur) }
+    }
+    val reportState by reportFlow.collectAsStateWithLifecycle(
+        initialValue = Triple(true, null as WeeklyReportData?, "BDT")
+    )
+    val isLoading = reportState.first
+    val report = reportState.second
+    val currency = reportState.third
     val extra = LocalExtraColors.current
     val hasCustomBg = LocalHasCustomBackground.current
     val context = LocalContext.current
@@ -104,7 +113,16 @@ fun WeeklyReportScreen(
             )
         }
     ) { padding ->
-        if (report == null) {
+        if (isLoading) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            ) {
+                CircularProgressIndicator()
+            }
+        } else if (report == null) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier

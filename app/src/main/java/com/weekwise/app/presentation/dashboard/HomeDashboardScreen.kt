@@ -117,6 +117,7 @@ fun HomeDashboardScreen(
             currencyCode = state.preferences.currencyCode,
             isSaving = state.editCycleDialog.isSaving,
             serverError = state.editCycleDialog.errorMessage,
+            onClearServerError = viewModel::clearEditCycleError,
             onDismiss = viewModel::dismissEditCycleDialog,
             onSave = { start, end, income, savings, carry, status ->
                 viewModel.updateActiveCycle(
