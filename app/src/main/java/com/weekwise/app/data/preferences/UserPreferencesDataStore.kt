@@ -39,6 +39,7 @@ data class UserPreferences(
     val defaultWeeklyIncomeMinor: Long = 150_000L,
     val defaultSavingsMinor: Long = 40_000L,
     val onboardingCompleted: Boolean = false,
+    val notificationPermissionAsked: Boolean = false,
     val notificationsEnabled: Boolean = false,
     val dailyReminderEnabled: Boolean = true,
     val spendingWarningEnabled: Boolean = true,
@@ -65,6 +66,7 @@ class UserPreferencesDataStore @Inject constructor(
         val DEFAULT_WEEKLY_INCOME = longPreferencesKey("default_weekly_income_minor")
         val DEFAULT_SAVINGS = longPreferencesKey("default_savings_minor")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val NOTIFICATION_PERMISSION_ASKED = booleanPreferencesKey("notification_permission_asked")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val DAILY_REMINDER_ENABLED = booleanPreferencesKey("daily_reminder_enabled")
         val SPENDING_WARNING_ENABLED = booleanPreferencesKey("spending_warning_enabled")
@@ -98,6 +100,7 @@ class UserPreferencesDataStore @Inject constructor(
             defaultWeeklyIncomeMinor = prefs[Keys.DEFAULT_WEEKLY_INCOME] ?: 150_000L,
             defaultSavingsMinor = prefs[Keys.DEFAULT_SAVINGS] ?: 40_000L,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+            notificationPermissionAsked = prefs[Keys.NOTIFICATION_PERMISSION_ASKED] ?: false,
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: false,
             dailyReminderEnabled = prefs[Keys.DAILY_REMINDER_ENABLED] ?: true,
             spendingWarningEnabled = prefs[Keys.SPENDING_WARNING_ENABLED] ?: true,
@@ -210,6 +213,21 @@ class UserPreferencesDataStore @Inject constructor(
             prefs[Keys.DAILY_REMINDER_ENABLED] = dailyReminder
             prefs[Keys.SPENDING_WARNING_ENABLED] = spendingWarning
             prefs[Keys.WEEKLY_REPORT_ENABLED] = weeklyReport
+        }
+    }
+
+    suspend fun setNotificationPermissionAsked() {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.NOTIFICATION_PERMISSION_ASKED] = true
+        }
+    }
+
+    suspend fun recordNotificationPermissionPromptResult(granted: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.NOTIFICATION_PERMISSION_ASKED] = true
+            if (granted) {
+                prefs[Keys.NOTIFICATIONS_ENABLED] = true
+            }
         }
     }
 
