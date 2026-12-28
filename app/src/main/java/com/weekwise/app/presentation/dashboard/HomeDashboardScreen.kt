@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -84,6 +86,7 @@ fun HomeDashboardScreen(
     onManageCycles: () -> Unit,
     onStartNewCycle: (Long?) -> Unit,
     onOpenSettings: () -> Unit,
+    listState: LazyListState = rememberLazyListState(),
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -250,6 +253,7 @@ fun HomeDashboardScreen(
                 val currency = state.preferences.currencyCode
 
                 LazyColumn(
+                    state = listState,
                     contentPadding = PaddingValues(
                         start = 12.dp,
                         end = 12.dp,
