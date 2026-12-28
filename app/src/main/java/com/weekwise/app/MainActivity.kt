@@ -1,18 +1,29 @@
 package com.weekwise.app
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.weekwise.app.data.notifications.ReminderScheduler
 import com.weekwise.app.data.preferences.CustomBackgroundStorage
 import com.weekwise.app.data.preferences.UserPreferencesDataStore
 import com.weekwise.app.domain.model.AppThemePalette
@@ -26,6 +37,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
@@ -39,7 +51,8 @@ private data class AppearancePrefs(
     val fontStyle: FontStyle,
     val customBackgroundEnabled: Boolean,
     val customBackgroundFileName: String?,
-    val customBackgroundDimAlpha: Float
+    val customBackgroundDimAlpha: Float,
+    val notificationPermissionAsked: Boolean
 )
 
 @AndroidEntryPoint
@@ -51,6 +64,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var customBackgroundStorage: CustomBackgroundStorage
 
+    @Inject
+    lateinit var reminderScheduler: ReminderScheduler
+
     @Volatile
     private var isPrefsLoaded: Boolean = false
 
@@ -61,6 +77,19 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
+            val coroutineScope = rememberCoroutineScope()
+            var requestedNotificationPermission by remember { mutableStateOf(false) }
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                coroutineScope.launch {
+                    preferencesDataStore.recordNotificationPermissionPromptResult(granted)
+                    if (granted) {
+                        reminderScheduler.scheduleDailyReminder()
+                    }
+                }
+            }
+
             val appearanceFlow = remember {
                 preferencesDataStore.preferences
                     .map { prefs ->
@@ -72,7 +101,8 @@ class MainActivity : ComponentActivity() {
                             fontStyle = prefs.fontStyle,
                             customBackgroundEnabled = prefs.customBackgroundEnabled,
                             customBackgroundFileName = prefs.customBackgroundFileName,
-                            customBackgroundDimAlpha = prefs.customBackgroundDimAlpha
+                            customBackgroundDimAlpha = prefs.customBackgroundDimAlpha,
+                            notificationPermissionAsked = prefs.notificationPermissionAsked
                         )
                     }
                     .distinctUntilChanged()
@@ -84,6 +114,26 @@ class MainActivity : ComponentActivity() {
                 return@setContent
             }
             isPrefsLoaded = true
+
+            LaunchedEffect(loaded.notificationPermissionAsked) {
+                if (!loaded.notificationPermissionAsked && !requestedNotificationPermission) {
+                    requestedNotificationPermission = true
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val alreadyGranted = ContextCompat.checkSelfPermission(
+                            this@MainActivity,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (alreadyGranted) {
+                            preferencesDataStore.recordNotificationPermissionPromptResult(granted = true)
+                            reminderScheduler.scheduleDailyReminder()
+                        } else {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    } else {
+                        preferencesDataStore.setNotificationPermissionAsked()
+                    }
+                }
+            }
 
             val backgroundFile by produceState<File?>(
                 initialValue = null,

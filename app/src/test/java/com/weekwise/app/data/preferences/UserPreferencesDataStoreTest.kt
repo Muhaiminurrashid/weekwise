@@ -60,4 +60,30 @@ class UserPreferencesDataStoreTest {
         assertThat(reset.customBackgroundEnabled).isFalse()
         assertThat(reset.customBackgroundDimAlpha).isWithin(0.001f).of(0.55f)
     }
+
+    @Test
+    fun `first launch notification permission prompt state persists`() = runTest {
+        dataStore.clearAll()
+
+        val initial = dataStore.preferences.first()
+        assertThat(initial.notificationPermissionAsked).isFalse()
+        assertThat(initial.notificationsEnabled).isFalse()
+
+        dataStore.recordNotificationPermissionPromptResult(granted = false)
+        val denied = dataStore.preferences.first()
+        assertThat(denied.notificationPermissionAsked).isTrue()
+        assertThat(denied.notificationsEnabled).isFalse()
+
+        dataStore.clearAll()
+        dataStore.recordNotificationPermissionPromptResult(granted = true)
+        val granted = dataStore.preferences.first()
+        assertThat(granted.notificationPermissionAsked).isTrue()
+        assertThat(granted.notificationsEnabled).isTrue()
+
+        dataStore.clearAll()
+        dataStore.setNotificationPermissionAsked()
+        val askedOnly = dataStore.preferences.first()
+        assertThat(askedOnly.notificationPermissionAsked).isTrue()
+        assertThat(askedOnly.notificationsEnabled).isFalse()
+    }
 }
