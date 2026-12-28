@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -470,9 +472,35 @@ fun <T> BentoDropdownField(
             onDismissRequest = { expanded = false }
         ) {
             items.forEach { item ->
+                val isSelected = item == selectedItem
                 DropdownMenuItem(
-                    text = { Text(itemLabel(item)) },
+                    text = {
+                        Text(
+                            text = itemLabel(item),
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+                    },
                     leadingIcon = leadingIcon?.let { icon -> { icon(item) } },
+                    trailingIcon = if (isSelected) {
+                        {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    } else null,
+                    modifier = if (isSelected) {
+                        Modifier.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f))
+                    } else {
+                        Modifier
+                    },
                     onClick = {
                         onItemSelected(item)
                         expanded = false

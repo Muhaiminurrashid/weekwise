@@ -138,7 +138,10 @@ fun OnboardingScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    BentoEyebrow(text = "Personalize")
+                    BentoEyebrow(
+                        text = "Personalize",
+                        dotColor = MaterialTheme.colorScheme.secondary
+                    )
                     OutlinedTextField(
                         value = state.name,
                         onValueChange = viewModel::updateName,
