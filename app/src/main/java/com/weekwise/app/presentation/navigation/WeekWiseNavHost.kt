@@ -85,6 +85,7 @@ import com.weekwise.app.presentation.settings.ThemeSelectionScreen
 import com.weekwise.app.presentation.splash.SplashScreen
 import com.weekwise.app.presentation.theme.LocalHasCustomBackground
 import com.weekwise.app.presentation.theme.cardBorderColor
+import com.weekwise.app.presentation.theme.screenContainerColor
 import com.weekwise.app.presentation.transactions.AddExpenseScreen
 import com.weekwise.app.presentation.transactions.AddIncomeScreen
 import com.weekwise.app.presentation.transactions.TransactionDetailsScreen
@@ -129,7 +130,7 @@ fun WeekWiseNavHost() {
     val showBottomBar = currentRoute in topLevelRoutes
 
     Scaffold(
-        containerColor = Color.Transparent,
+        containerColor = screenContainerColor(),
         contentColor = MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {

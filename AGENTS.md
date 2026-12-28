@@ -6,6 +6,9 @@ Repository guidance for coding agents working in `/home/wise/Dev/financial`.
 **WeekWise** is an offline-first native Android personal weekly financial manager (`com.weekwise.app`).
 Users allocate savings from weekly income first, then manage the remaining spending budget across a budget cycle with a dynamically recalculated recommended daily budget.
 
+## Git Workflow
+- **Always create a separate branch when editing code**: Never make code edits directly on `main`. Always create and switch to a new branch (e.g., `fix/...`, `feat/...`) before editing files.
+
 ## Tech Stack
 - **Language / UI**: Kotlin, Jetpack Compose, Material 3 (`minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`, JVM `17`)
 - **Architecture**: MVVM + Clean separation (`core/`, `data/`, `domain/`, `presentation/`)
