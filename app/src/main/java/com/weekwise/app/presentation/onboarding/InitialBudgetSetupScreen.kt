@@ -23,10 +23,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +37,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -45,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -54,6 +57,7 @@ import com.weekwise.app.core.util.DateUtils
 import com.weekwise.app.presentation.components.AmountInputField
 import com.weekwise.app.presentation.components.AnimatedCurrencyText
 import com.weekwise.app.presentation.components.BentoCard
+import com.weekwise.app.presentation.components.BentoDropdownField
 import com.weekwise.app.presentation.components.BentoEyebrow
 import com.weekwise.app.presentation.components.WeekWiseDatePickerDialog
 import com.weekwise.app.presentation.theme.LocalExtraColors
@@ -119,7 +123,7 @@ fun InitialBudgetSetupScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    BentoEyebrow(text = "Income & Savings")
+                    BentoEyebrow(text = "Income & Savings", dotColor = extra.success)
                     AmountInputField(
                         value = state.weeklyIncomeText,
                         onValueChange = viewModel::updateWeeklyIncome,
@@ -133,17 +137,36 @@ fun InitialBudgetSetupScreen(
                         currencySymbol = symbol
                     )
                     val parsedIncome = CurrencyFormatter.parseToMinorUnits(state.weeklyIncomeText) ?: 0L
+                    val parsedSavings = CurrencyFormatter.parseToMinorUnits(state.savingsTargetText) ?: 0L
                     if (parsedIncome > 0L) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(10, 20, 30).forEach { pct ->
+                                val targetMinor = (parsedIncome * pct) / 100L
+                                val isPresetActive = parsedSavings == targetMinor && targetMinor > 0L
                                 SuggestionChip(
                                     onClick = {
-                                        val targetMinor = (parsedIncome * pct) / 100L
                                         viewModel.updateSavingsTarget(
                                             if (targetMinor == 0L) "0" else CurrencyFormatter.minorToEditableString(targetMinor)
                                         )
                                     },
-                                    label = { Text("$pct%") }
+                                    colors = SuggestionChipDefaults.suggestionChipColors(
+                                        containerColor = if (isPresetActive) {
+                                            extra.successContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainerLow
+                                        },
+                                        labelColor = if (isPresetActive) {
+                                            extra.success
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                    ),
+                                    label = {
+                                        Text(
+                                            text = "$pct%",
+                                            fontWeight = if (isPresetActive) FontWeight.SemiBold else FontWeight.Normal
+                                        )
+                                    }
                                 )
                             }
                         }
@@ -157,26 +180,27 @@ fun InitialBudgetSetupScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    BentoEyebrow(text = "Cycle Schedule")
+                    BentoEyebrow(
+                        text = "Cycle Schedule",
+                        dotColor = MaterialTheme.colorScheme.tertiary
+                    )
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "Start Day",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            DayOfWeek.entries.forEach { day ->
-                                FilterChip(
-                                    selected = state.cycleStartDay == day,
-                                    onClick = { viewModel.updateCycleStartDay(day) },
-                                    label = { Text(DateUtils.dayOfWeekDisplayName(day).take(3)) }
+                        BentoDropdownField(
+                            label = "Start Day",
+                            items = DayOfWeek.entries,
+                            selectedItem = state.cycleStartDay,
+                            onItemSelected = viewModel::updateCycleStartDay,
+                            itemLabel = DateUtils::dayOfWeekDisplayName,
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Event,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
-                        }
+                        )
                         OutlinedButton(
                             onClick = { showStartDatePicker = true },
                             shape = MaterialTheme.shapes.medium,
@@ -185,6 +209,7 @@ fun InitialBudgetSetupScreen(
                             Icon(
                                 Icons.Rounded.CalendarToday,
                                 contentDescription = null,
+                                tint = MaterialTheme.colorScheme.tertiary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.size(8.dp))
@@ -195,28 +220,34 @@ fun InitialBudgetSetupScreen(
                     HorizontalDivider(thickness = 0.5.dp, color = hairlineDividerColor())
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "Budget Duration",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(7, 14, 30).forEach { days ->
-                                FilterChip(
-                                    selected = !customDurationSelected && state.durationDays == days,
-                                    onClick = {
-                                        customDurationSelected = false
-                                        viewModel.updateDurationDays(days)
-                                    },
-                                    label = { Text("$days days") }
+                        val selectedDurationOption = when {
+                            customDurationSelected || state.durationDays !in listOf(7, 14, 30) -> BudgetDurationOption.CUSTOM
+                            state.durationDays == 7 -> BudgetDurationOption.ONE_WEEK
+                            state.durationDays == 14 -> BudgetDurationOption.TWO_WEEKS
+                            else -> BudgetDurationOption.ONE_MONTH
+                        }
+                        BentoDropdownField(
+                            label = "Budget Duration",
+                            items = BudgetDurationOption.entries,
+                            selectedItem = selectedDurationOption,
+                            onItemSelected = { option ->
+                                if (option.days != null) {
+                                    customDurationSelected = false
+                                    viewModel.updateDurationDays(option.days)
+                                } else {
+                                    customDurationSelected = true
+                                }
+                            },
+                            itemLabel = { it.label },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Schedule,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
-                            FilterChip(
-                                selected = customDurationSelected || state.durationDays !in listOf(7, 14, 30),
-                                onClick = { customDurationSelected = true },
-                                label = { Text("Custom") }
-                            )
-                        }
+                        )
                         AnimatedVisibility(
                             visible = customDurationSelected || state.durationDays !in listOf(7, 14, 30),
                             enter = expandVertically() + fadeIn(),
@@ -263,9 +294,9 @@ fun InitialBudgetSetupScreen(
             // Bento Card 3: Live Confirmation Summary
             BentoCard(
                 containerColor = bentoTintedSurfaceColor(
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f)
                 ),
-                borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+                borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.30f),
                 contentPadding = PaddingValues(14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -273,6 +304,7 @@ fun InitialBudgetSetupScreen(
                     BentoEyebrow(
                         text = state.validDurationDays?.let { "Initial Daily Budget · $it Days" }
                             ?: "Initial Daily Budget",
+                        dotColor = MaterialTheme.colorScheme.primary,
                         color = MaterialTheme.colorScheme.primary
                     )
                     if (state.validDurationDays != null) {
@@ -297,16 +329,23 @@ fun InitialBudgetSetupScreen(
                     )
                     SummaryRow(
                         label = "Weekly Income",
-                        value = CurrencyFormatter.format(state.incomeMinor, state.currencyCode)
+                        value = CurrencyFormatter.format(state.incomeMinor, state.currencyCode),
+                        valueColor = extra.success
                     )
                     SummaryRow(
                         label = "Savings Allocation",
-                        value = "- ${CurrencyFormatter.format(state.savingsMinor, state.currencyCode)}"
+                        value = "- ${CurrencyFormatter.format(state.savingsMinor, state.currencyCode)}",
+                        valueColor = MaterialTheme.colorScheme.tertiary
                     )
                     SummaryRow(
                         label = "Available Spending Budget",
                         value = CurrencyFormatter.format(state.spendingBudgetMinor, state.currencyCode),
-                        bold = true
+                        bold = true,
+                        valueColor = if (state.spendingBudgetMinor > 0L) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            extra.danger
+                        }
                     )
                 }
             }
@@ -349,8 +388,20 @@ fun InitialBudgetSetupScreen(
     }
 }
 
+private enum class BudgetDurationOption(val days: Int?, val label: String) {
+    ONE_WEEK(7, "7 days"),
+    TWO_WEEKS(14, "14 days"),
+    ONE_MONTH(30, "30 days"),
+    CUSTOM(null, "Custom")
+}
+
 @Composable
-private fun SummaryRow(label: String, value: String, bold: Boolean = false) {
+private fun SummaryRow(
+    label: String,
+    value: String,
+    bold: Boolean = false,
+    valueColor: Color = Color.Unspecified
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
@@ -364,6 +415,7 @@ private fun SummaryRow(label: String, value: String, bold: Boolean = false) {
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
+            color = valueColor,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium
         )
     }
