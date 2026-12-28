@@ -33,7 +33,7 @@ class CycleRolloverUseCase @Inject constructor(
         newIncomeMinor: Long,
         newSavingsAllocationMinor: Long
     ): Long = database.withTransaction {
-        require(durationDays in 1..31) { "Cycle duration must be between 1 and 31 days" }
+        require(durationDays in 1..365) { "Cycle duration must be between 1 and 365 days" }
         require(newIncomeMinor >= 0L) { "Cycle income cannot be negative" }
         require(newSavingsAllocationMinor in 0L..newIncomeMinor) {
             "Savings allocation must be between 0 and total income"

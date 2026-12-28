@@ -15,7 +15,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -135,12 +134,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            val backgroundFile by produceState<File?>(
-                initialValue = null,
-                key1 = loaded.customBackgroundEnabled,
-                key2 = loaded.customBackgroundFileName
-            ) {
-                value = if (loaded.customBackgroundEnabled) {
+            var backgroundFile by remember { mutableStateOf<File?>(null) }
+            LaunchedEffect(loaded.customBackgroundEnabled, loaded.customBackgroundFileName) {
+                backgroundFile = if (loaded.customBackgroundEnabled) {
                     withContext(Dispatchers.IO) {
                         customBackgroundStorage.resolveFile(loaded.customBackgroundFileName)
                     }

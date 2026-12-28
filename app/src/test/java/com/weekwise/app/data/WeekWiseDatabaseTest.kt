@@ -1326,4 +1326,24 @@ class WeekWiseDatabaseTest {
         assertThat(lines[1]).contains("\"Coffee, \"\"Special\"\"\"")
         assertThat(lines[1]).contains("125.5")
     }
+
+    @Test
+    fun `cycle rollover supports custom durations up to 365 days`() = runTest {
+        seedDefaults()
+        val firstCycleId = budgetRepository.createInitialCycle(100L, 7, 100_000L, 20_000L)
+
+        val nextCycleId = cycleRolloverUseCase(
+            previousCycleId = firstCycleId,
+            rolloverOption = RolloverOption.KEEP_SEPARATE,
+            targetSavingsAccountId = null,
+            newStartDateEpochDay = 107L,
+            durationDays = 60,
+            newIncomeMinor = 250_000L,
+            newSavingsAllocationMinor = 50_000L
+        )
+
+        val nextCycle = db.budgetCycleDao().getCycleById(nextCycleId)!!
+        assertThat(nextCycle.startDateEpochDay).isEqualTo(107L)
+        assertThat(nextCycle.endDateEpochDay).isEqualTo(166L)
+    }
 }

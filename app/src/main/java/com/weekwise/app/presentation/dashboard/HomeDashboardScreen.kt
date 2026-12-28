@@ -555,8 +555,8 @@ private fun EditCycleSavingsDialog(
     val isValid = parsed != null && parsed <= totalIncomeMinor
     val isUnchanged = parsed == currentSavingsMinor
     val displayedError = serverError ?: validationError
-    val newSpendingBudget = if (isValid && parsed != null) {
-        (totalIncomeMinor - parsed).coerceAtLeast(0L)
+    val newSpendingBudget = if (isValid) {
+        (totalIncomeMinor - parsed!!).coerceAtLeast(0L)
     } else null
 
     AlertDialog(
