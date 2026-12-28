@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Add
@@ -93,6 +95,7 @@ fun TransactionHistoryScreen(
     onTransactionClick: (Long) -> Unit,
     onAddExpense: () -> Unit,
     onAddIncome: () -> Unit,
+    listState: LazyListState = rememberLazyListState(),
     viewModel: TransactionsViewModel = hiltViewModel()
 ) {
     val state by viewModel.historyUiState.collectAsStateWithLifecycle()
@@ -378,6 +381,7 @@ fun TransactionHistoryScreen(
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 72.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize()
